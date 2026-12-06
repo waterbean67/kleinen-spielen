@@ -294,7 +294,7 @@
       <section data-pane="settings">
         <h2 data-en="Settings" data-de="Einstellungen">设置</h2>
         <div class="lbl" data-en="Display" data-de="Anzeige">画面</div>
-        <div class="opts"><button id="optBlur"></button><button id="optShader"></button><button id="optDetail"></button><button id="optFull"></button></div>
+        <div class="opts"><button id="optBlur"></button><button id="optShader"></button><button id="optDetail"></button><button id="optFull"></button><button id="optAuto"></button></div>
         <div class="lbl" style="margin-top:14px"><span data-en="Field of view" data-de="Sichtfeld">视野（FOV）</span> <b id="fovVal"></b></div>
         <input type="range" id="optFov" min="60" max="120" step="1" style="width:280px;accent-color:#ffb400">
         <div class="hint" data-en="Overload adds +10 automatically while it is active" data-de="Überladung gibt automatisch +10, solange sie aktiv ist">开超载时自动 +10</div>
@@ -1233,12 +1233,16 @@ function updateOpts() {
   const dl = window.__getDetail?.() ?? 2;
   $('optDetail').textContent = T('模型精细度：', 'Model detail: ', 'Modelldetails: ') + [T('低', 'LOW', 'NIEDRIG'), T('中', 'MEDIUM', 'MITTEL'), T('高', 'HIGH', 'HOCH')][dl];
   $('optDetail').classList.toggle('on', dl === 2);
+  const af = window.__getAutoFire?.();
+  $('optAuto').textContent = T('手机自动开火：', 'Mobile auto-fire: ', 'Auto-Feuer (Handy): ') + (af ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
+  $('optAuto').classList.toggle('on', !!af);
   const fs = !!fsEl();
   $('optFull').textContent = fs ? T('退出全屏', 'Exit fullscreen', 'Vollbild beenden') : T('全屏', 'Fullscreen', 'Vollbild');
   $('optFull').classList.toggle('on', fs);
 }
 $('optBlur').addEventListener('click', () => { window.__setMotionBlur(!window.__getMotionBlur()); updateOpts(); });
 $('optDetail').addEventListener('click', () => { window.__setDetail(((window.__getDetail?.() ?? 2) + 1) % 3); updateOpts(); });
+$('optAuto').addEventListener('click', () => { window.__setAutoFire(!window.__getAutoFire()); updateOpts(); });
 $('optShader').addEventListener('click', () => { window.__setShader(((window.__getShader?.() || 0) + 1) % 4); updateOpts(); });
 $('optFull').addEventListener('click', () => { if (fsEl()) exitFullscreen(); else { fsHintShown = false; goFullscreen(); } });
 document.addEventListener('fullscreenchange', updateOpts); document.addEventListener('webkitfullscreenchange', updateOpts);
@@ -4411,6 +4415,44 @@ function aimAssist(dt) {
   pitch += (Math.atan2(to.y, Math.hypot(to.x, to.z)) - pitch) * k;
 }
 
+// ================= 手机自动开火 / 自动开镜 =================
+// 准星压到看得见的敌人身上：自动开镜 + 开火（M7 连发；AWP 开镜到位再打一枪）；离开准星一会儿就停火、收镜
+// 只在触屏上生效，设置里可以关。自己按着开火 / 开镜键时不会被松开
+let autoFireOn = (() => { try { return localStorage.getItem('autoFire') !== '0'; } catch { return true; } })();
+window.__setAutoFire = v => { autoFireOn = !!v; try { localStorage.setItem('autoFire', v ? '1' : '0'); } catch {} };
+window.__getAutoFire = () => autoFireOn;
+let afFire = false, afAim = false, afSeen = 0, afLost = 9;
+function afRelease() { if (afFire) { fireHeld = false; afFire = false; } if (afAim) { aimHeld = false; afAim = false; } }
+function autoFire(dt) {
+  if (!window.__touch || !autoFireOn || playerDead || !locked || !hasGun || cur !== 'gun' || shieldUp || reloading || drawT > 0 || throwAim) { afRelease(); afSeen = 0; return; }
+  camera.updateMatrixWorld();
+  const eye = camera.position, f = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+  let hit = false;
+  for (const b of bots) {
+    if (!b.alive || b.side !== 'enemy') continue;
+    for (const hy of [1.25, 1.6, 0.8]) {   // 胸口、头、腿：准星压到哪都算
+      const tp = new V3(b.pos.x, b.pos.y + hy, b.pos.z), to = tp.clone().sub(eye), d = to.length();
+      if (d > (gunId === 'awp' ? 120 : 60)) break;
+      if (f.angleTo(to) > Math.max(0.012, Math.atan(0.3 / d))) continue;
+      losRay.set(eye, to.normalize()); losRay.far = d - 0.3;
+      if (losRay.intersectObjects(shootables, false).length || smokeBlocks(eye, tp)) continue;
+      hit = true; break;
+    }
+    if (hit) break;
+  }
+  if (hit) { afSeen += dt; afLost = 0; } else { afSeen = 0; afLost += dt; }
+  if (hit) {
+    if (!aimHeld) { aimHeld = true; afAim = true; }
+    if (afSeen > 0.06) {   // 稍微停一下再开火，像人反应一样
+      if (gunId === 'awp') { if (adsT > 0.85) fire(); }
+      else if (!fireHeld) { fireHeld = true; afFire = true; fire(); }
+    }
+  } else {
+    if (afFire && afLost > 0.15) { fireHeld = false; afFire = false; }
+    if (afAim && afLost > 0.6) { aimHeld = false; afAim = false; }
+  }
+}
+
 // ---- 每帧：电脑人 AI ----
 let gameTime = 0;   // 游戏内时间（AI、声音范围都按它算）
 function updateBots(dt) {
@@ -5400,6 +5442,7 @@ function update(dt) {
 
   // 相机
   aimAssist(dt);
+  autoFire(dt);
   const rightV = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
   camera.position.set(pos.x, pos.y + eyeH + bobY + stepSmooth, pos.z).addScaledVector(rightV, lean * LEAN_DIST);
   camera.rotation.set(pitch + recoilP, yaw + recoilY, -lean * LEAN_ROLL + 0.07 * slideK);   // 滑铲时镜头微微倾斜
@@ -5557,7 +5600,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206190603';
+window.__BUILD = '20261206191313';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
