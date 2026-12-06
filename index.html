@@ -1313,7 +1313,7 @@ function updateOpts() {
   if (tc) {
     $('optTouchSens').value = tc.sens; $('tsVal').textContent = (+tc.sens).toFixed(1);
     $('optGyroSens').value = tc.gyroSens; $('gsVal').textContent = (+tc.gyroSens).toFixed(1);
-    $('optGyro').textContent = T('体感瞄准（转手机转视角）：', 'Gyro aiming: ', 'Gyro-Zielen: ') + [T('关', 'OFF', 'AUS'), T('只在开镜时', 'ADS only', 'nur beim Zielen'), T('一直开', 'ALWAYS', 'IMMER')][tc.gyro];
+    $('optGyro').textContent = T('体感瞄准（转手机转视角）：', 'Gyro aiming: ', 'Gyro-Zielen: ') + (tc.gyro ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
     $('optGyro').classList.toggle('on', tc.gyro > 0);
   }
   renderBinds();
@@ -1322,7 +1322,7 @@ if (window.__tcfg) {
   const tc = window.__tcfg;
   $('optTouchSens').addEventListener('input', e => { tc.sens = +e.target.value; window.__tcfgSave(); $('tsVal').textContent = tc.sens.toFixed(1); });
   $('optGyroSens').addEventListener('input', e => { tc.gyroSens = +e.target.value; window.__tcfgSave(); $('gsVal').textContent = tc.gyroSens.toFixed(1); });
-  $('optGyro').addEventListener('click', e => { e.stopPropagation(); tc.gyro = (tc.gyro + 1) % 3; if (tc.gyro) window.__gyroAsk(); window.__tcfgSave(); updateOpts(); });
+  $('optGyro').addEventListener('click', e => { e.stopPropagation(); tc.gyro = tc.gyro ? 0 : 2; if (tc.gyro) window.__gyroAsk(); window.__tcfgSave(); updateOpts(); });
 }
 window.__isAds = () => aimHeld;
 $('kbReset').addEventListener('click', e => { e.stopPropagation(); binds = {}; bindWait = null; rebuildBinds(); renderBinds(); });
@@ -1339,7 +1339,8 @@ $('optFov').addEventListener('input', e => { window.__setFov(+e.target.value); $
 $('optFov').addEventListener('keydown', e => e.stopPropagation());
 setTimeout(updateOpts, 0);overlay.addEventListener('click', e => {
   if (!e.target.closest('#bigStart, #netGo')) return;   // 只有「开始 / 继续」和「进入对局」会进游戏     // 点刀皮 / 切语言不开始游戏
-  if (window.__touch) goFullscreen();   // 手机：先全屏 + 横屏（趁着刚点下去，放在最前面）
+  if (window.__touch) goFullscreen();
+  if (window.__tcfg?.gyro) window.__gyroAsk();   // 苹果手机：体感每次打开都要在点击时申请   // 手机：先全屏 + 横屏（趁着刚点下去，放在最前面）
   audio();                                     // 点开始时就把声音系统建好，第一声脚步不会卡
   const want = window.NET?.on ? team : (lobbySide || team);
   if (!window.__started || want !== team) respawn(want);   // 没开始过 / 换了阵营：去出生点；否则原地继续
@@ -5611,20 +5612,20 @@ loop();
   if (!('ontouchstart' in window) && !navigator.maxTouchPoints) return;
   window.__touch = true;
   // 手机设置：滑屏灵敏度、体感（陀螺仪）瞄准 0 关 / 1 只在开镜时 / 2 一直开、体感灵敏度
-  const tcfg = window.__tcfg = (() => { const d = { sens: 1.5, gyro: 0, gyroSens: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('touchCfg') || '{}')); } catch { return d; } })();
+  const tcfg = window.__tcfg = (() => { const d = { sens: 1.5, gyro: 0, gyroSens: 1 }; try { Object.assign(d, JSON.parse(localStorage.getItem('touchCfg') || '{}')); } catch {} if (d.gyro) d.gyro = 2; return d; })();   // 以前的「只在开镜时」也当成开
   window.__tcfgSave = () => { try { localStorage.setItem('touchCfg', JSON.stringify(tcfg)); } catch {} };
   window.__gyroAsk = () => { try { const p = window.DeviceMotionEvent?.requestPermission?.(); if (p && p.catch) p.catch(() => {}); } catch {} };   // 苹果手机要先点同意
   let gyroLast = 0;
   addEventListener('devicemotion', e => {
     const r = e.rotationRate, now = performance.now(), dt = Math.min(0.05, (now - gyroLast) / 1000); gyroLast = now;
     if (!r || !tcfg.gyro || editing || document.getElementById('overlay').style.display !== 'none') return;
-    if (tcfg.gyro === 1 && !window.__isAds?.()) return;
+    // 开了就一直生效，不用开镜
     const ang = ((screen.orientation?.angle ?? window.orientation ?? 90) + 360) % 360;
     const k = 7.94 * tcfg.gyroSens * dt;   // 手机转 1° ≈ 视角转 1°（1 像素 ≈ 0.126°）
     let dx, dy;
-    if (ang === 90) { dx = -(r.beta || 0) * k; dy = (r.gamma || 0) * k; }
-    else if (ang === 270) { dx = (r.beta || 0) * k; dy = -(r.gamma || 0) * k; }
-    else { dx = -(r.gamma || 0) * k; dy = -(r.beta || 0) * k; }
+    if (ang === 90) { dx = -(r.beta || 0) * k; dy = -(r.gamma || 0) * k; }   // 上下方向按真机反馈翻过来了
+    else if (ang === 270) { dx = (r.beta || 0) * k; dy = (r.gamma || 0) * k; }
+    else { dx = -(r.gamma || 0) * k; dy = (r.beta || 0) * k; }
     if (Math.abs(dx) + Math.abs(dy) < 0.03) return;   // 手稳着时的微小抖动不算
     dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy, clientX: innerWidth / 2, clientY: innerHeight / 2 }));
   });
@@ -5795,7 +5796,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206193150';
+window.__BUILD = '20261206193340';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
