@@ -2746,14 +2746,15 @@ function fire() {
   addTracer(muzzleWorld(), end);
   // 后坐力：枪口上跳 + 左右随机，连射越久跳得越高
   heat = Math.min(heat + 1, 12);
-  const climb = G.recoil * (0.75 + Math.random() * 0.5) * (1 + heat * 0.04) * (1 - adsT * 0.35);
+  const mobK = window.__touch && assistLock ? 0.45 : 1;   // 手机上自瞄锁住敌人时，后坐力减到四成五
+  const climb = G.recoil * (0.75 + Math.random() * 0.5) * (1 + heat * 0.04) * (1 - adsT * 0.35) * mobK;
   if (gunId === 'awp') {   // 狙击：一枪跳起来再自己落回
     recoilP = Math.min(0.3, recoilP + climb);
     recoilY += (Math.random() - 0.5) * G.recoil * 0.9;
   } else {
     // 压枪：七成后坐力真的把准星往上推（不会自己回来，要往下拉鼠标 / 手指），三成是会自己恢复的抖动
     pitch = Math.min(1.55, pitch + climb * 0.7);
-    yaw += (Math.random() - 0.5 + (heat > 6 ? 0.25 * Math.sin(heat) : 0)) * G.recoil * 0.5;   // 连射久了左右摆
+    yaw += (Math.random() - 0.5 + (heat > 6 ? 0.25 * Math.sin(heat) : 0)) * G.recoil * 0.5 * mobK;   // 连射久了左右摆
     recoilP = Math.min(0.12, recoilP + climb * 0.3);
     recoilY += (Math.random() - 0.5) * G.recoil * 0.4;
   }
@@ -4397,26 +4398,35 @@ addEventListener('mousedown', e => {
 
 // ================= 手机辅助瞄准 =================
 // 只在触屏上开：准星附近（约 8°）有看得见的敌人，就把视角慢慢往它胸口拉；按着开火 / 开镜时拉得更快
+// 开火时：范围放大、拉得更快，并且把后坐力抖动（recoilP / recoilY）扣掉，准星真正落在胸口上；
+// 锁住的敌人优先（不会连射时跳到别人身上）。assistLock 给 fire() 用：锁住时后坐力减小
+let assistLock = false, assistBot = null;
 function aimAssist(dt) {
-  if (!window.__touch || playerDead || !locked) return;
+  assistLock = false;
+  if (!window.__touch || playerDead || !locked) { assistBot = null; return; }
   camera.updateMatrixWorld();
   const eye = camera.position, f = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
-  let best = null, bestA = 0.14;
+  const firing = fireHeld || aimHeld;
+  let best = null, bestA = firing ? 0.22 : 0.14, bestBot = null;
   for (const b of bots) {
     if (!b.alive || b.side !== 'enemy') continue;
     const tp = new V3(b.pos.x, b.pos.y + 1.25, b.pos.z), to = tp.clone().sub(eye), d = to.length();
-    if (d > 60) continue;
-    const a = f.angleTo(to);
+    if (d > (gunId === 'awp' && cur === 'gun' ? 120 : 60)) continue;
+    let a = f.angleTo(to);
+    if (b === assistBot && firing) a *= 0.5;   // 粘住正在打的那个
     if (a >= bestA) continue;
     losRay.set(eye, to.normalize()); losRay.far = d - 0.3;
     if (losRay.intersectObjects(shootables, false).length || smokeBlocks(eye, tp)) continue;
-    bestA = a; best = tp;
+    bestA = a; best = tp; bestBot = b;
   }
+  assistBot = bestBot;
   if (!best) return;
+  assistLock = true;
   const to = best.clone().sub(eye);
-  const k = Math.min(1, (fireHeld || aimHeld ? 6 : 2.5) * dt);
-  yaw += angDiff(yaw, Math.atan2(-to.x, -to.z)) * k;
-  pitch += (Math.atan2(to.y, Math.hypot(to.x, to.z)) - pitch) * k;
+  const k = Math.min(1, (fireHeld ? 16 : aimHeld ? 9 : 2.5) * dt);
+  // 目标角度要减掉镜头上额外叠的后坐力抖动，否则永远停在敌人头顶上方
+  yaw += angDiff(yaw + recoilY, Math.atan2(-to.x, -to.z)) * k;
+  pitch += (Math.atan2(to.y, Math.hypot(to.x, to.z)) - recoilP - pitch) * k;
 }
 
 // ================= 手机：按住开火自动开镜 =================
@@ -5588,7 +5598,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206191741';
+window.__BUILD = '20261206191937';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
