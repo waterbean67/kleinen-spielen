@@ -238,7 +238,7 @@
 <div id="overlay" style="display:none">
   <div class="lobby">
     <header class="topbar">
-      <div class="logo"><b data-en="Mini Game">小游戏</b><span data-en="OPERATION · BREACH" data-de="OPERATION · DURCHBRUCH">行动代号 · 破门</span></div>
+      <div class="logo"><b data-en="Kleinen Spielen" data-de="Kleinen Spielen">Kleinen Spielen</b><span data-en="OPERATION · BREACH" data-de="OPERATION · DURCHBRUCH">行动代号 · 破门</span></div>
       <div class="pcard"><span class="dot"></span><span id="lobbyName"></span><span id="lobbyStats"></span></div>
     </header>
     <nav class="tabs">
@@ -4606,7 +4606,7 @@ function renderLobby() {
 }
 
 // ---- 房主：开房间 ----
-const NOT_HERE = T('这个网页里不能联机（网页限制了设备之间直接连接）。请用离线压缩包里的 小游戏.html，用 Chrome 打开再开房间', 'Online play is blocked on this page. Open 小游戏.html from the offline zip in Chrome instead', 'Online-Spiel ist auf dieser Seite blockiert. Öffne 小游戏.html aus dem Offline-Zip in Chrome');
+const NOT_HERE = T('这个网页里不能联机（网页限制了设备之间直接连接）。请打开 waterbean67.github.io/kleinen-spielen 再开房间', 'Online play is blocked on this page. Open waterbean67.github.io/kleinen-spielen instead', 'Online-Spiel ist auf dieser Seite blockiert. Öffne stattdessen waterbean67.github.io/kleinen-spielen');
 const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 async function netHostRoom(code) {
   if (NET.on) return;
@@ -5527,7 +5527,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206183537';
+window.__BUILD = '20261206183742';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
