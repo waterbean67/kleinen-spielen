@@ -1,6 +1,6 @@
 {
-  "name": "小游戏",
-  "short_name": "小游戏",
+  "name": "Kleinen Spielen",
+  "short_name": "Kleinen Spielen",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
