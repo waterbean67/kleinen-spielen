@@ -1234,7 +1234,7 @@ function updateOpts() {
   $('optDetail').textContent = T('模型精细度：', 'Model detail: ', 'Modelldetails: ') + [T('低', 'LOW', 'NIEDRIG'), T('中', 'MEDIUM', 'MITTEL'), T('高', 'HIGH', 'HOCH')][dl];
   $('optDetail').classList.toggle('on', dl === 2);
   const af = window.__getAutoFire?.();
-  $('optAuto').textContent = T('手机自动开火：', 'Mobile auto-fire: ', 'Auto-Feuer (Handy): ') + (af ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
+  $('optAuto').textContent = T('手机开火自动开镜：', 'Mobile fire auto-ADS: ', 'Handy: Feuern zielt automatisch: ') + (af ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
   $('optAuto').classList.toggle('on', !!af);
   const fs = !!fsEl();
   $('optFull').textContent = fs ? T('退出全屏', 'Exit fullscreen', 'Vollbild beenden') : T('全屏', 'Fullscreen', 'Vollbild');
@@ -2959,7 +2959,11 @@ addEventListener('mousedown', e => {
   if (shieldUp) { if (e.button === 0) shieldElbow(); if (e.button === 2) shieldCharge(); return; }   // 举盾：左键肘击、右键冲盾
   if (e.button === 3 || e.button === 4) inspect();
   if (cur === 'knife') { if (e.button === 0) melee(false); if (e.button === 2) melee(true); return; }
-  if (e.button === 0) { fireHeld = true; fire(); }
+  if (e.button === 0) {
+    fireHeld = true;
+    // 手机 + AWP：先开镜，开镜到位再开枪（在 fireAds 里打）
+    if (window.__touch && autoFireOn && cur === 'gun' && gunId === 'awp' && adsT < 0.85) afAwpPending = true; else fire();
+  }
   if (e.button === 2) aimHeld = true;
 });
 addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.button === 2) aimHeld = false; if (e.button === 3 || e.button === 4) e.preventDefault(); });
@@ -4415,41 +4419,25 @@ function aimAssist(dt) {
   pitch += (Math.atan2(to.y, Math.hypot(to.x, to.z)) - pitch) * k;
 }
 
-// ================= 手机自动开火 / 自动开镜 =================
-// 准星压到看得见的敌人身上：自动开镜 + 开火（M7 连发；AWP 开镜到位再打一枪）；离开准星一会儿就停火、收镜
-// 只在触屏上生效，设置里可以关。自己按着开火 / 开镜键时不会被松开
-let autoFireOn = (() => { try { return localStorage.getItem('autoFire') !== '0'; } catch { return true; } })();
-window.__setAutoFire = v => { autoFireOn = !!v; try { localStorage.setItem('autoFire', v ? '1' : '0'); } catch {} };
+// ================= 手机：按住开火自动开镜 =================
+// 只在触屏上生效，设置里可以关。按住开火键 → 自动开镜，松开一会儿收镜；自己按着开镜键时不会被收掉
+// AWP：按下时先开镜，开镜到位、手还按着才开枪（不会腰射打空）
+let autoFireOn = (() => { try { return localStorage.getItem('fireAds') !== '0'; } catch { return true; } })();
+window.__setAutoFire = v => { autoFireOn = !!v; try { localStorage.setItem('fireAds', v ? '1' : '0'); } catch {} };
 window.__getAutoFire = () => autoFireOn;
-let afFire = false, afAim = false, afSeen = 0, afLost = 9;
-function afRelease() { if (afFire) { fireHeld = false; afFire = false; } if (afAim) { aimHeld = false; afAim = false; } }
+let afAim = false, afLost = 9, afAwpPending = false;
 function autoFire(dt) {
-  if (!window.__touch || !autoFireOn || playerDead || !locked || !hasGun || cur !== 'gun' || shieldUp || reloading || drawT > 0 || throwAim) { afRelease(); afSeen = 0; return; }
-  camera.updateMatrixWorld();
-  const eye = camera.position, f = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
-  let hit = false;
-  for (const b of bots) {
-    if (!b.alive || b.side !== 'enemy') continue;
-    for (const hy of [1.25, 1.6, 0.8]) {   // 胸口、头、腿：准星压到哪都算
-      const tp = new V3(b.pos.x, b.pos.y + hy, b.pos.z), to = tp.clone().sub(eye), d = to.length();
-      if (d > (gunId === 'awp' ? 120 : 60)) break;
-      if (f.angleTo(to) > Math.max(0.012, Math.atan(0.3 / d))) continue;
-      losRay.set(eye, to.normalize()); losRay.far = d - 0.3;
-      if (losRay.intersectObjects(shootables, false).length || smokeBlocks(eye, tp)) continue;
-      hit = true; break;
-    }
-    if (hit) break;
+  if (!window.__touch || !autoFireOn || playerDead || !hasGun || cur !== 'gun' || shieldUp || throwAim) {
+    if (afAim) { aimHeld = false; afAim = false; }
+    afAwpPending = false; return;
   }
-  if (hit) { afSeen += dt; afLost = 0; } else { afSeen = 0; afLost += dt; }
-  if (hit) {
+  if (fireHeld) {
+    afLost = 0;
     if (!aimHeld) { aimHeld = true; afAim = true; }
-    if (afSeen > 0.06) {   // 稍微停一下再开火，像人反应一样
-      if (gunId === 'awp') { if (adsT > 0.85) fire(); }
-      else if (!fireHeld) { fireHeld = true; afFire = true; fire(); }
-    }
+    if (afAwpPending && gunId === 'awp' && adsT > 0.85) { afAwpPending = false; fire(); }
   } else {
-    if (afFire && afLost > 0.15) { fireHeld = false; afFire = false; }
-    if (afAim && afLost > 0.6) { aimHeld = false; afAim = false; }
+    afAwpPending = false; afLost += dt;
+    if (afAim && afLost > 0.25) { aimHeld = false; afAim = false; }
   }
 }
 
@@ -5600,7 +5588,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206191313';
+window.__BUILD = '20261206191741';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
