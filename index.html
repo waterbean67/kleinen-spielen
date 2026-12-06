@@ -5737,8 +5737,8 @@ loop();
     if (a === 'done') { editing = false; pick(null); tc.classList.remove('edit'); bar.style.display = 'none'; takeBtn.style.display = 'none'; }
     else if (a === 'reset') { lay = {}; saveLay(); applyLay(); }
     else if (sel && sel !== joyEl) {
-      const s = Math.max(36, Math.min(130, sel.clientWidth + (a === '+' ? 8 : -8)));
-      sel.style.width = sel.style.height = s + 'px'; remember(sel);
+      const c0 = sel.clientWidth, step = Math.max(8, Math.round(c0 * 0.12)), s = Math.max(30, Math.min(Math.min(innerWidth, innerHeight) - 4, c0 + (a === '+' ? step : -step)));   // 没有固定上限，最大到整个屏幕高度
+      sel.style.width = sel.style.height = s + 'px'; remember(sel); applyLay(); remember(sel);
     }
   });
   const editEl = t => editing && t?.closest ? t.closest('#tc .b, #joy') : null;
@@ -5795,7 +5795,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206192831';
+window.__BUILD = '20261206193150';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
