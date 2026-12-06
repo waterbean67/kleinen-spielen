@@ -1188,11 +1188,41 @@ function updateLobby() {
 }
 setInterval(() => { if (overlay.style.display !== 'none') updateLobby(); }, 400);
 // ---- 设置：动态模糊开关、全屏（手机上开始游戏时自动全屏 + 锁横屏，浏览器那条就不挡了） ----
-function goFullscreen() {
-  const el = document.documentElement;
-  if (document.fullscreenElement || !el.requestFullscreen) return;
-  el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+// 各家浏览器的全屏写法不一样（国产手机浏览器、老内核只认 webkit 前缀），挨个试；实在不行就弹提示教怎么办
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsInstalled = () => matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let fsHintShown = false;
+function fsHint() {
+  if (fsHintShown || fsEl() || fsInstalled()) return;
+  fsHintShown = true;
+  const ua = navigator.userAgent;
+  const msg = /MicroMessenger|QQ\//i.test(ua)
+    ? T('微信 / QQ 里打开的网页不能全屏：点右上角 ··· → 在浏览器打开（最好用 Chrome）', 'Fullscreen is blocked in WeChat / QQ: tap ··· at the top right → open in browser (Chrome works best)', 'In WeChat / QQ ist Vollbild gesperrt: oben rechts ··· → im Browser öffnen (am besten Chrome)')
+    : /iPhone|iPod/i.test(ua)
+      ? T('iPhone 的浏览器不允许网页全屏：点下面的分享按钮 → 添加到主屏幕，以后从桌面图标打开就是全屏', 'iPhone browsers do not allow fullscreen: tap Share → Add to Home Screen, then open it from the icon', 'iPhone-Browser erlauben kein Vollbild: Teilen → Zum Home-Bildschirm, dann über das Symbol öffnen')
+      : T('这个浏览器不让网页全屏：用 Chrome 打开，点右上角 ⋮ → 添加到主屏幕（或「安装应用」），以后从桌面图标打开就是全屏', 'This browser blocks fullscreen: open it in Chrome, tap ⋮ → Add to Home screen (or Install app), then open it from the icon', 'Dieser Browser sperrt Vollbild: in Chrome öffnen, ⋮ → Zum Startbildschirm (oder App installieren), dann über das Symbol öffnen');
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99998;max-width:86vw;padding:10px 14px 10px 14px;border-radius:10px;background:rgba(20,24,30,.94);border:1px solid #ffb400;color:#fff;font:600 14px/1.45 system-ui,sans-serif;box-shadow:0 4px 16px #000a';
+  d.innerHTML = msg + ' <b style="color:#ffb400;margin-left:8px;cursor:pointer">' + T('知道了', 'OK', 'OK') + '</b>';
+  const close = e => { e.stopPropagation(); d.remove(); };
+  d.addEventListener('click', close); d.addEventListener('touchend', close);
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 12000);
 }
+function goFullscreen() {
+  if (fsEl() || fsInstalled()) return;   // 已经全屏 / 从桌面图标打开的应用本来就是全屏
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+  const lock = () => { try { const p = screen.orientation?.lock?.('landscape'); if (p && p.catch) p.catch(() => {}); } catch {} };
+  const check = () => setTimeout(() => { if (fsEl()) lock(); else fsHint(); }, 400);
+  if (!req) { fsHint(); return; }
+  setTimeout(() => { if (!fsEl()) fsHint(); }, 1500);   // 有的浏览器既不全屏也不报错：过一会儿还没全屏就提示
+  const plain = () => { try { const q = req.call(el); if (q && q.then) q.then(lock, fsHint); else check(); } catch { fsHint(); } };
+  let p;
+  try { p = req.call(el, { navigationUI: 'hide' }); } catch { plain(); return; }
+  if (p && p.then) p.then(lock, plain); else check();
+}
+function exitFullscreen() { const f = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen; try { const p = f && f.call(document); if (p && p.catch) p.catch(() => {}); } catch {} }
 function updateOpts() {
   const mb = window.__getMotionBlur?.();
   $('optBlur').textContent = T('动态模糊：', 'Motion blur: ', 'Bewegungsunschärfe: ') + (mb ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
@@ -1203,24 +1233,24 @@ function updateOpts() {
   const dl = window.__getDetail?.() ?? 2;
   $('optDetail').textContent = T('模型精细度：', 'Model detail: ', 'Modelldetails: ') + [T('低', 'LOW', 'NIEDRIG'), T('中', 'MEDIUM', 'MITTEL'), T('高', 'HIGH', 'HOCH')][dl];
   $('optDetail').classList.toggle('on', dl === 2);
-  const fs = !!document.fullscreenElement;
+  const fs = !!fsEl();
   $('optFull').textContent = fs ? T('退出全屏', 'Exit fullscreen', 'Vollbild beenden') : T('全屏', 'Fullscreen', 'Vollbild');
   $('optFull').classList.toggle('on', fs);
 }
 $('optBlur').addEventListener('click', () => { window.__setMotionBlur(!window.__getMotionBlur()); updateOpts(); });
 $('optDetail').addEventListener('click', () => { window.__setDetail(((window.__getDetail?.() ?? 2) + 1) % 3); updateOpts(); });
 $('optShader').addEventListener('click', () => { window.__setShader(((window.__getShader?.() || 0) + 1) % 4); updateOpts(); });
-$('optFull').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goFullscreen(); });
-document.addEventListener('fullscreenchange', updateOpts);
+$('optFull').addEventListener('click', () => { if (fsEl()) exitFullscreen(); else { fsHintShown = false; goFullscreen(); } });
+document.addEventListener('fullscreenchange', updateOpts); document.addEventListener('webkitfullscreenchange', updateOpts);
 $('optFov').value = window.__getFov(); $('fovVal').textContent = window.__getFov();
 $('optFov').addEventListener('input', e => { window.__setFov(+e.target.value); $('fovVal').textContent = window.__getFov(); });
 $('optFov').addEventListener('keydown', e => e.stopPropagation());
 setTimeout(updateOpts, 0);overlay.addEventListener('click', e => {
   if (!e.target.closest('#bigStart, #netGo')) return;   // 只有「开始 / 继续」和「进入对局」会进游戏     // 点刀皮 / 切语言不开始游戏
+  if (window.__touch) goFullscreen();   // 手机：先全屏 + 横屏（趁着刚点下去，放在最前面）
   audio();                                     // 点开始时就把声音系统建好，第一声脚步不会卡
   const want = window.NET?.on ? team : (lobbySide || team);
-  if (!window.__started || want !== team) respawn(want);
-  if (window.__touch) goFullscreen();   // 手机：全屏 + 横屏   // 没开始过 / 换了阵营：去出生点；否则原地继续
+  if (!window.__started || want !== team) respawn(want);   // 没开始过 / 换了阵营：去出生点；否则原地继续
   const fallback = () => { dragMode = true; setLocked(true); };
   try {
     const p = renderer.domElement.requestPointerLock();
@@ -5527,7 +5557,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206183742';
+window.__BUILD = '20261206190436';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
