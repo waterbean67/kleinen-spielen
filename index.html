@@ -85,6 +85,10 @@
   #overlay .lang,#overlay .opts{display:flex;gap:8px;flex-wrap:wrap}
   #overlay .opts button{font:inherit;font-size:13px;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:7px 16px;cursor:pointer}
   #overlay .opts button.on{border-color:#ffb400;color:#fff;background:rgba(255,180,0,.12)}
+  #keyBinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-width:700px}
+  #keyBinds button{display:flex;justify-content:space-between;gap:8px;font:inherit;font-size:13px;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:6px 10px;cursor:pointer}
+  #keyBinds button b{color:#ffb400}
+  #keyBinds button.on{border-color:#ffb400;background:rgba(255,180,0,.15);color:#fff}
   #overlay .lang button{font:inherit;font-size:13px;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:6px 14px;cursor:pointer}
   #overlay .lang button.on{border-color:#ffb400;color:#fff}
   #overlay .startbar{grid-area:bar;display:flex;align-items:center;justify-content:flex-end;gap:18px;padding:0 30px 14px}
@@ -298,6 +302,16 @@
         <div class="lbl" style="margin-top:14px"><span data-en="Field of view" data-de="Sichtfeld">视野（FOV）</span> <b id="fovVal"></b></div>
         <input type="range" id="optFov" min="60" max="120" step="1" style="width:280px;accent-color:#ffb400">
         <div class="hint" data-en="Overload adds +10 automatically while it is active" data-de="Überladung gibt automatisch +10, solange sie aktiv ist">开超载时自动 +10</div>
+        <div id="touchOpts">
+          <div class="lbl" style="margin-top:14px"><span data-en="Swipe sensitivity" data-de="Wisch-Empfindlichkeit">滑屏灵敏度</span> <b id="tsVal"></b></div>
+          <input type="range" id="optTouchSens" min="0.3" max="5" step="0.1" style="width:280px;accent-color:#ffb400">
+          <div class="opts" style="margin-top:8px"><button id="optGyro"></button></div>
+          <div class="lbl" style="margin-top:10px"><span data-en="Gyro sensitivity" data-de="Gyro-Empfindlichkeit">体感灵敏度</span> <b id="gsVal"></b></div>
+          <input type="range" id="optGyroSens" min="0.2" max="4" step="0.1" style="width:280px;accent-color:#ffb400">
+        </div>
+        <div class="lbl" style="margin-top:14px" data-en="Keys · click one, then press the new key" data-de="Tasten · anklicken, dann neue Taste drücken">按键 · 点一下，再按新的键</div>
+        <div id="keyBinds"></div>
+        <div class="opts" style="margin-top:8px"><button id="kbReset"></button><button id="optLayout"></button></div>
       </section>
       <section data-pane="lang">
         <h2>语言 · Language · Sprachen</h2>
@@ -1136,6 +1150,58 @@ function setLocked(v) {
   document.body.style.cursor = locked && dragMode ? 'none' : '';
   if (!locked) for (const k in keys) keys[k] = false;
 }
+// ---- 改键位：玩家按的键先换成游戏原本认的键，后面的代码不用改 ----
+const BIND_ACTS = [
+  ['KeyW', '前进', 'Forward', 'Vorwärts'], ['KeyS', '后退', 'Back', 'Zurück'], ['KeyA', '左移', 'Left', 'Links'], ['KeyD', '右移', 'Right', 'Rechts'],
+  ['Space', '跳', 'Jump', 'Springen'], ['ShiftLeft', '跑', 'Sprint', 'Sprinten'], ['AltLeft', '静步', 'Walk', 'Gehen'], ['KeyC', '蹲 / 滑铲', 'Crouch / slide', 'Ducken / Rutschen'],
+  ['KeyZ', '趴下', 'Prone', 'Hinlegen'], ['KeyQ', '左探头', 'Lean left', 'Links lehnen'], ['KeyE', '右探头', 'Lean right', 'Rechts lehnen'], ['KeyR', '换弹', 'Reload', 'Nachladen'],
+  ['KeyF', '捡枪', 'Pick up', 'Aufheben'], ['KeyH', '丢枪', 'Drop gun', 'Waffe ablegen'], ['Digit1', 'M7', 'M7', 'M7'], ['Digit2', 'AWP', 'AWP', 'AWP'],
+  ['Digit3', '刀', 'Knife', 'Messer'], ['Digit4', '炸弹', 'Bomb', 'Bombe'], ['KeyX', '大招', 'Ultimate', 'Ultimate'], ['KeyV', '技能', 'Skill', 'Fähigkeit'],
+  ['KeyG', '道具', 'Item', 'Gegenstand'], ['KeyB', '麦克风', 'Mic', 'Mikro'], ['KeyT', '观战时接管人机', 'Take over bot (spectating)', 'Bot übernehmen (Zuschauen)'], ['Enter', '聊天', 'Chat', 'Chat']];
+const BIND_DEFS = new Set(BIND_ACTS.map(a => a[0]));
+let binds = (() => { try { return JSON.parse(localStorage.getItem('binds') || '{}') || {}; } catch { return {}; } })();
+let bindMap = {}, bindWait = null;
+function rebuildBinds() {
+  for (const k in binds) if (binds[k] === k || !BIND_DEFS.has(k)) delete binds[k];
+  bindMap = {}; for (const [d] of BIND_ACTS) bindMap[binds[d] || d] = d;
+  try { localStorage.setItem('binds', JSON.stringify(binds)); } catch {}
+}
+rebuildBinds();
+function setBind(d, code) {
+  const old = binds[d] || d;
+  const other = BIND_ACTS.find(a => a[0] !== d && (binds[a[0]] || a[0]) === code);
+  if (other) binds[other[0]] = old;   // 新键被别的功能占了：两个互换
+  binds[d] = code; rebuildBinds();
+}
+function keyName(c) {
+  const n = { Space: T('空格', 'Space', 'Leertaste'), ShiftLeft: T('左 Shift', 'L-Shift', 'L-Umschalt'), ShiftRight: T('右 Shift', 'R-Shift', 'R-Umschalt'), AltLeft: T('左 Alt', 'L-Alt', 'L-Alt'), AltRight: T('右 Alt', 'R-Alt', 'R-Alt'),
+    ControlLeft: T('左 Ctrl', 'L-Ctrl', 'L-Strg'), ControlRight: T('右 Ctrl', 'R-Ctrl', 'R-Strg'), Enter: T('回车', 'Enter', 'Enter'), Tab: 'Tab', Backquote: '`', CapsLock: 'Caps',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\' }[c];
+  return n || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, T('小键盘', 'Num', 'Num'));
+}
+function bindHook(e) {
+  if (bindWait && e.type === 'keydown') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.code !== 'Escape') setBind(bindWait, e.code);
+    bindWait = null; renderBinds(); return;
+  }
+  if (!e.isTrusted || /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '')) return;   // 手机按钮发的键不用换
+  const m = bindMap[e.code];
+  const to = m !== undefined ? m : BIND_DEFS.has(e.code) ? 'Unbound' : null;   // 原来的键已经让给别的功能了
+  if (to && to !== e.code) Object.defineProperty(e, 'code', { value: to });
+}
+addEventListener('keydown', bindHook, true); addEventListener('keyup', bindHook, true);
+function renderBinds() {
+  const box = $('keyBinds'); if (!box) return;
+  box.innerHTML = '';
+  for (const [d, zh, en, de] of BIND_ACTS) {
+    const b = document.createElement('button');
+    b.innerHTML = `<span>${T(zh, en, de)}</span><b>${bindWait === d ? T('按一个键…', 'Press a key…', 'Taste drücken…') : keyName(binds[d] || d)}</b>`;
+    b.classList.toggle('on', bindWait === d);
+    b.onclick = e => { e.stopPropagation(); bindWait = bindWait === d ? null : d; renderBinds(); };
+    box.appendChild(b);
+  }
+}
 addEventListener('keydown', e => {
   if (dragMode && locked && e.code === 'Escape') { setLocked(false); return; }
   if (!locked) return;
@@ -1239,7 +1305,29 @@ function updateOpts() {
   const fs = !!fsEl();
   $('optFull').textContent = fs ? T('退出全屏', 'Exit fullscreen', 'Vollbild beenden') : T('全屏', 'Fullscreen', 'Vollbild');
   $('optFull').classList.toggle('on', fs);
+  $('kbReset').textContent = T('按键恢复默认', 'Reset keys', 'Tasten zurücksetzen');
+  $('optLayout').textContent = T('调整手机按钮位置和大小', 'Move / resize touch buttons', 'Touch-Tasten verschieben / skalieren');
+  $('optLayout').style.display = window.__touch ? '' : 'none';
+  const tc = window.__tcfg;
+  $('touchOpts').style.display = tc ? '' : 'none';
+  if (tc) {
+    $('optTouchSens').value = tc.sens; $('tsVal').textContent = (+tc.sens).toFixed(1);
+    $('optGyroSens').value = tc.gyroSens; $('gsVal').textContent = (+tc.gyroSens).toFixed(1);
+    $('optGyro').textContent = T('体感瞄准（转手机转视角）：', 'Gyro aiming: ', 'Gyro-Zielen: ') + [T('关', 'OFF', 'AUS'), T('只在开镜时', 'ADS only', 'nur beim Zielen'), T('一直开', 'ALWAYS', 'IMMER')][tc.gyro];
+    $('optGyro').classList.toggle('on', tc.gyro > 0);
+  }
+  renderBinds();
 }
+if (window.__tcfg) {
+  const tc = window.__tcfg;
+  $('optTouchSens').addEventListener('input', e => { tc.sens = +e.target.value; window.__tcfgSave(); $('tsVal').textContent = tc.sens.toFixed(1); });
+  $('optGyroSens').addEventListener('input', e => { tc.gyroSens = +e.target.value; window.__tcfgSave(); $('gsVal').textContent = tc.gyroSens.toFixed(1); });
+  $('optGyro').addEventListener('click', e => { e.stopPropagation(); tc.gyro = (tc.gyro + 1) % 3; if (tc.gyro) window.__gyroAsk(); window.__tcfgSave(); updateOpts(); });
+}
+window.__isAds = () => aimHeld;
+$('kbReset').addEventListener('click', e => { e.stopPropagation(); binds = {}; bindWait = null; rebuildBinds(); renderBinds(); });
+$('optLayout').addEventListener('click', e => { e.stopPropagation(); window.__editLayout?.(); });
+for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => setTimeout(updateOpts, 0));
 $('optBlur').addEventListener('click', () => { window.__setMotionBlur(!window.__getMotionBlur()); updateOpts(); });
 $('optDetail').addEventListener('click', () => { window.__setDetail(((window.__getDetail?.() ?? 2) + 1) % 3); updateOpts(); });
 $('optAuto').addEventListener('click', () => { window.__setAutoFire(!window.__getAutoFire()); updateOpts(); });
@@ -3533,7 +3621,7 @@ function spawnBot(b) {
   b.state = 'patrol'; b.path = []; b.sees = false; b.target = null; b.burst = 0; b.settle = 0;
   b.looted = false; b.downT = 0; b.blindT = 0; b.burnT = 0; b.fireAcc = 0; b.coverShot = null;
   b.goal = null; b.site = Math.random() < 0.5 ? 0 : 1; b.guardOff = new V3((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10);
-  b.g.rotation.set(0, b.yaw, 0); b.g.position.copy(b.pos);
+  b.g.rotation.set(0, b.yaw, 0); b.g.position.copy(b.pos); b.g.visible = true;   // 被接管过的人机下回合回来
 }
 function resetBots() { for (const b of bots) spawnBot(b); }
 for (let i = 1; i <= ENEMY_COUNT; i++) bots.push(buildBot(i, 'enemy'));
@@ -4388,13 +4476,30 @@ function spectateCam() {
   camera.position.copy(botEye(b)).addScaledVector(f, 0.12);
   camera.rotation.set(specPitch, specYaw, 0);
   specEl.style.display = 'block';
-  specEl.innerHTML = T('正在观看', 'Spectating', 'Zuschauen') + ` <b>${esc(b.name || '')}</b> · ${Math.max(0, Math.round(b.hp))} HP`;
+  specEl.innerHTML = T('正在观看', 'Spectating', 'Zuschauen') + ` <b>${esc(b.name || '')}</b> · ${Math.max(0, Math.round(b.hp))} HP` +
+    (window.__canTakeOver() ? ' · ' + (window.__touch ? T('点「接管」操控他', 'tap TAKE to control', 'TAKE tippen zum Steuern') : T(`按 ${keyName(binds.KeyT || 'KeyT')} 操控他`, `press ${keyName(binds.KeyT || 'KeyT')} to control`, `${keyName(binds.KeyT || 'KeyT')} zum Steuern`)) : '');
 }
 addEventListener('mousedown', e => {
   if (!playerDead || !locked || e.button !== 0) return;
   const mates = bots.filter(b => b.alive && b.side === 'ally');
   if (mates.length) specBot = mates[(mates.indexOf(specBot) + 1) % mates.length];
 });
+// 观战时接管人机：你直接变成正在看的那个队友（位置、朝向、血量都接着用），人机本身消失
+window.__canTakeOver = () => playerDead && !!specOwner && specOwner.alive && !specOwner.human && !window.NET?.on && !roundOver;
+function takeOverBot() {
+  if (!window.__canTakeOver()) return;
+  const b = specOwner, hp = Math.max(1, Math.round(b.hp)), y = specYaw, p = specPitch;
+  specRelease();
+  b.alive = false; b.deadT = 99; b.looted = true; b.g.visible = false; b.flash.visible = false;
+  playerDead = false; playerHP = hp; deathEl.innerHTML = '';
+  GS.m7 = { has: true, ammo: M7.mag, reserve: M7.reserve }; GS.awp = { has: true, ammo: AWP.mag, reserve: AWP.reserve };
+  gunId = 'm7'; hasGun = true; ammo = M7.mag; reserve = M7.reserve; cur = 'gun'; boltT = 0; drawT = drawDur = DRAW_DUR;
+  setGunVisible();
+  pos.copy(b.pos); vel.set(0, 0, 0); yaw = y; pitch = p; proneToggled = false;
+  spawnProtectUntil = gameTime + 1;
+  addFeed(`<b>${T('你', 'You')}</b> ${T('接管了', 'took over', 'übernahm')} <span class="ally">${esc(b.name || '')}</span>`);
+}
+addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && locked) takeOverBot(); });
 
 // ================= 手机辅助瞄准 =================
 // 只在触屏上开：准星附近（约 8°）有看得见的敌人，就把视角慢慢往它胸口拉；按着开火 / 开镜时拉得更快
@@ -5505,6 +5610,24 @@ loop();
 (() => {
   if (!('ontouchstart' in window) && !navigator.maxTouchPoints) return;
   window.__touch = true;
+  // 手机设置：滑屏灵敏度、体感（陀螺仪）瞄准 0 关 / 1 只在开镜时 / 2 一直开、体感灵敏度
+  const tcfg = window.__tcfg = (() => { const d = { sens: 1.5, gyro: 0, gyroSens: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('touchCfg') || '{}')); } catch { return d; } })();
+  window.__tcfgSave = () => { try { localStorage.setItem('touchCfg', JSON.stringify(tcfg)); } catch {} };
+  window.__gyroAsk = () => { try { const p = window.DeviceMotionEvent?.requestPermission?.(); if (p && p.catch) p.catch(() => {}); } catch {} };   // 苹果手机要先点同意
+  let gyroLast = 0;
+  addEventListener('devicemotion', e => {
+    const r = e.rotationRate, now = performance.now(), dt = Math.min(0.05, (now - gyroLast) / 1000); gyroLast = now;
+    if (!r || !tcfg.gyro || editing || document.getElementById('overlay').style.display !== 'none') return;
+    if (tcfg.gyro === 1 && !window.__isAds?.()) return;
+    const ang = ((screen.orientation?.angle ?? window.orientation ?? 90) + 360) % 360;
+    const k = 7.94 * tcfg.gyroSens * dt;   // 手机转 1° ≈ 视角转 1°（1 像素 ≈ 0.126°）
+    let dx, dy;
+    if (ang === 90) { dx = -(r.beta || 0) * k; dy = (r.gamma || 0) * k; }
+    else if (ang === 270) { dx = (r.beta || 0) * k; dy = -(r.gamma || 0) * k; }
+    else { dx = -(r.gamma || 0) * k; dy = -(r.beta || 0) * k; }
+    if (Math.abs(dx) + Math.abs(dy) < 0.03) return;   // 手稳着时的微小抖动不算
+    dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy, clientX: innerWidth / 2, clientY: innerHeight / 2 }));
+  });
   // 手机没有鼠标锁定：直接让它失败，游戏会改用"拖动模式"
   HTMLElement.prototype.requestPointerLock = function () { return Promise.reject(new Error('touch')); };
   const css = document.createElement('style');
@@ -5543,7 +5666,7 @@ loop();
     el.addEventListener('touchmove', e => {
       stop(e);
       for (const t of e.changedTouches) if (t.identifier === id) {
-        const dx = (t.clientX - x) * 1.5, dy = (t.clientY - y) * 1.5; x = t.clientX; y = t.clientY;
+        const dx = (t.clientX - x) * tcfg.sens, dy = (t.clientY - y) * tcfg.sens; x = t.clientX; y = t.clientY;
         dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy, clientX: cx(), clientY: cy() }));
       }
     }, { passive: false });
@@ -5567,7 +5690,81 @@ loop();
   btn(L('麦', 'MIC'), 216, 306, ...key('KeyB'), 50);
   const pause = btn(L('暂停', 'PAUSE'), 20, 0, () => K('Escape', true), () => K('Escape', false), 50);
   pause.style.bottom = ''; pause.style.top = '16px';
+  const takeBtn = btn(L('接管', 'TAKE'), 92, 16, ...key('KeyT'), 50);   // 观战时接管人机
+  takeBtn.style.bottom = ''; takeBtn.style.top = '16px'; takeBtn.style.display = 'none';
+  setInterval(() => { if (!editing) takeBtn.style.display = window.__canTakeOver?.() ? '' : 'none'; }, 250);
   tc.querySelectorAll('.b').forEach(b => { if (b.textContent.length > 4) b.style.fontSize = '11px'; });
+  // ---- 按钮位置和大小：设置里拖动 / 加减，存在本机 ----
+  const allB = [...tc.querySelectorAll('.b')], joyEl = tc.querySelector('#joy');
+  const BIDS = ['fire', 'aim', 'jump', 'duck', 'reload', 'g1', 'g2', 'knife', 'pick', 'bomb', 'ult', 'skill', 'item', 'mic', 'pause', 'take'];
+  allB.forEach((b, i) => { b.dataset.id = BIDS[i]; b.dataset.def = b.style.cssText; });
+  let lay = (() => { try { return JSON.parse(localStorage.getItem('btnLayout') || '{}') || {}; } catch { return {}; } })();
+  const saveLay = () => { try { localStorage.setItem('btnLayout', JSON.stringify(lay)); } catch {} };
+  function applyLay() {
+    allB.forEach(b => {
+      const disp = b.style.display; b.style.cssText = b.dataset.def; b.style.display = disp;
+      const s = lay[b.dataset.id]; if (!s) return;
+      const sz = (s.s || parseFloat(b.style.width) || 60) + 4;   // 屏幕变小了也不会跑到外面去
+      b.style.top = ''; b.style.right = Math.max(0, Math.min(s.r, innerWidth - sz)) + 'px'; b.style.bottom = Math.max(0, Math.min(s.b, innerHeight - sz)) + 'px';
+      if (s.s) b.style.width = b.style.height = s.s + 'px';
+    });
+    joyEl.style.left = lay.joy ? Math.max(0, Math.min(lay.joy.l, innerWidth - 154)) + 'px' : '';
+    joyEl.style.bottom = lay.joy ? Math.max(0, Math.min(lay.joy.b, innerHeight - 154)) + 'px' : '';
+  }
+  addEventListener('resize', () => { if (!drag) applyLay(); });
+  applyLay();
+  function remember(el) {
+    const r = el.getBoundingClientRect();
+    if (el === joyEl) lay.joy = { l: Math.round(r.left), b: Math.round(innerHeight - r.bottom) };
+    else lay[el.dataset.id] = { r: Math.round(innerWidth - r.right), b: Math.round(innerHeight - r.bottom), s: el.clientWidth };
+    saveLay();
+  }
+  let editing = false, sel = null, drag = null;
+  const bar = document.createElement('div'); bar.id = 'tcBar';
+  bar.innerHTML = `<span>${L('拖动按钮换位置，选中后点 − / + 改大小', 'Drag to move · select then − / + to resize')}</span><button data-a="-">−</button><button data-a="+">+</button><button data-a="reset">${L('恢复默认', 'Reset')}</button><button data-a="done">${L('完成', 'Done')}</button>`;
+  tc.appendChild(bar);
+  const css2 = document.createElement('style');
+  css2.textContent = `#tcBar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;gap:8px;align-items:center;pointer-events:auto;background:rgba(20,24,30,.92);padding:8px 12px;border-radius:10px;flex-wrap:wrap;justify-content:center;max-width:94vw;box-sizing:border-box}
+#tcBar span{font-size:13px;color:#ddd}
+#tcBar button{font:600 15px sans-serif;min-width:44px;padding:7px 12px;border-radius:6px;border:0;background:#ffb400;color:#111}
+#tc.edit{z-index:10000;background:rgba(8,10,14,.82);pointer-events:auto}
+#tc.edit .b,#tc.edit #joy{outline:2px dashed rgba(255,180,0,.8);outline-offset:2px}
+#tc.edit .sel{outline:3px solid #ffb400}`;
+  document.head.appendChild(css2);
+  const pick = el => { sel?.classList.remove('sel'); sel = el; el?.classList.add('sel'); };
+  bar.addEventListener('click', e => {
+    const a = e.target.dataset?.a; if (!a) return; e.stopPropagation();
+    if (a === 'done') { editing = false; pick(null); tc.classList.remove('edit'); bar.style.display = 'none'; takeBtn.style.display = 'none'; }
+    else if (a === 'reset') { lay = {}; saveLay(); applyLay(); }
+    else if (sel && sel !== joyEl) {
+      const s = Math.max(36, Math.min(130, sel.clientWidth + (a === '+' ? 8 : -8)));
+      sel.style.width = sel.style.height = s + 'px'; remember(sel);
+    }
+  });
+  const editEl = t => editing && t?.closest ? t.closest('#tc .b, #joy') : null;
+  tc.addEventListener('touchstart', e => {
+    if (!editing) return;
+    const t = e.changedTouches[0], el = editEl(t.target); if (!el) return;
+    stop(e); pick(el);
+    const r = el.getBoundingClientRect();
+    drag = { id: t.identifier, el, dx: t.clientX - r.left, dy: t.clientY - r.top };
+  }, { capture: true, passive: false });
+  tc.addEventListener('touchmove', e => {
+    if (!editing) return; stop(e);
+    for (const t of e.changedTouches) if (drag && t.identifier === drag.id) {
+      const el = drag.el, w = el.offsetWidth, h = el.offsetHeight;
+      const x = Math.max(0, Math.min(innerWidth - w, t.clientX - drag.dx)), y = Math.max(0, Math.min(innerHeight - h, t.clientY - drag.dy));
+      el.style.top = '';
+      if (el === joyEl) el.style.left = x + 'px'; else el.style.right = (innerWidth - x - w) + 'px';
+      el.style.bottom = (innerHeight - y - h) + 'px';
+    }
+  }, { capture: true, passive: false });
+  const dend = e => {
+    if (!editing || !drag) return; stop(e);
+    for (const t of e.changedTouches) if (t.identifier === drag.id) { remember(drag.el); drag = null; }
+  };
+  tc.addEventListener('touchend', dend, { capture: true, passive: false }); tc.addEventListener('touchcancel', dend, { capture: true, passive: false });
+  window.__editLayout = () => { editing = true; tc.classList.add('edit'); bar.style.display = 'flex'; tc.style.display = 'block'; takeBtn.style.display = ''; };
   // 右边空白处滑动转视角
   const look = tc.querySelector('#look');
   look.addEventListener('touchstart', stop, { passive: false });
@@ -5593,12 +5790,12 @@ loop();
   joy.addEventListener('touchend', jend); joy.addEventListener('touchcancel', jend);
   // 开始界面显示时藏起按钮
   const ov = document.getElementById('overlay');
-  setInterval(() => { tc.style.display = ov && ov.style.display !== 'none' ? 'none' : 'block'; }, 200);
+  setInterval(() => { tc.style.display = editing || !(ov && ov.style.display !== 'none') ? 'block' : 'none'; }, 200);
 })();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261206191937';
+window.__BUILD = '20261206192831';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
