@@ -1178,7 +1178,7 @@ const BIND_ACTS = [
   ['KeyZ', '趴下', 'Prone', 'Hinlegen'], ['KeyQ', '左探头', 'Lean left', 'Links lehnen'], ['KeyE', '右探头', 'Lean right', 'Rechts lehnen'], ['KeyR', '换弹', 'Reload', 'Nachladen'],
   ['KeyF', '捡枪', 'Pick up', 'Aufheben'], ['KeyH', '丢枪', 'Drop gun', 'Waffe ablegen'], ['Digit1', 'M7', 'M7', 'M7'], ['Digit2', 'AWP', 'AWP', 'AWP'],
   ['Digit3', '刀', 'Knife', 'Messer'], ['Digit4', '炸弹', 'Bomb', 'Bombe'], ['KeyX', '大招', 'Ultimate', 'Ultimate'], ['KeyV', '技能', 'Skill', 'Fähigkeit'],
-  ['KeyG', '道具', 'Item', 'Gegenstand'], ['KeyB', '麦克风', 'Mic', 'Mikro'], ['KeyT', '观战时接管人机', 'Take over bot (spectating)', 'Bot übernehmen (Zuschauen)'], ['Enter', '聊天', 'Chat', 'Chat']];
+  ['KeyG', '道具', 'Item', 'Gegenstand'], ['KeyB', '麦克风', 'Mic', 'Mikro'], ['KeyT', '观战时接管人机', 'Take over bot (spectating)', 'Bot übernehmen (Zuschauen)'], ['KeyN', '标点（快按两下 = 敌人）', 'Ping (double-tap = enemy)', 'Markieren (doppelt = Feind)'], ['Enter', '聊天', 'Chat', 'Chat']];
 const BIND_DEFS = new Set(BIND_ACTS.map(a => a[0]));
 let binds = (() => { try { return JSON.parse(localStorage.getItem('binds') || '{}') || {}; } catch { return {}; } })();
 let bindMap = {}, bindWait = null;
@@ -4905,7 +4905,70 @@ function mmSee() {   // 你和队友能看到哪些敌人
     }
   }
 }
+// ---- 标点：按一下 = 蓝色标记（去这里 / 看这里），很快按两下 = 红色标记（这里有敌人） ----
+const pings = [];   // { p: V3, red, t, el }
+let lastPingT = -9;
+const pingCss = document.createElement('style');
+pingCss.textContent = `.ping{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);text-align:center;font:bold 12px sans-serif;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+.ping i{display:block;margin:0 auto 2px;width:16px;height:16px;transform:rotate(45deg);border:2px solid #fff;border-radius:3px;box-shadow:0 0 8px currentColor}
+.ping.blue i{background:#2f8cff;color:#2f8cff}.ping.red i{background:#ff3030;color:#ff3030;animation:pingPulse .5s infinite alternate}
+@keyframes pingPulse{to{transform:rotate(45deg) scale(1.25)}}`;
+document.head.appendChild(pingCss);
+function pingTarget() {   // 准星指着的地方；红点时如果准星附近有看得见的敌人，就标在他身上
+  camera.updateMatrixWorld();
+  const o = camera.position.clone(), d = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+  losRay.set(o, d); losRay.far = 200;
+  const hit = losRay.intersectObjects(shootables, false)[0];
+  const far = hit ? hit.distance : 200;
+  let best = null, bestD = 1.6;
+  for (const b of bots) {
+    if (b.side !== 'enemy' || !b.alive) continue;
+    const c = new V3(b.pos.x, b.pos.y + 1.1, b.pos.z), to = c.clone().sub(o), along = to.dot(d);
+    if (along < 1 || along > far + 0.5) continue;
+    const off = to.clone().addScaledVector(d, -along).length();
+    if (off < bestD) { bestD = off; best = c; }
+  }
+  return { at: hit ? hit.point.clone() : null, enemy: best };
+}
+function placePing() {
+  if (playerDead || !window.__started) return;
+  const double = gameTime - lastPingT < 0.35; lastPingT = gameTime;
+  const tg = pingTarget();
+  if (double && pings.length && pings[pings.length - 1].mine) {   // 按第二下：刚才那个蓝点变红
+    const pg = pings[pings.length - 1];
+    if (tg.enemy) pg.p.copy(tg.enemy);
+    pg.red = true; pg.t = 7; pg.el.className = 'ping red';
+    sTone(1300, 900, 0.09, 0.25, 'square'); sTone(1300, 900, 0.09, 0.2, 'square', 0.11);
+    addFeed(T('你：这里有敌人！', 'You: Enemy here!', 'Du: Feind hier!'), true);
+    return;
+  }
+  const at = tg.at || (tg.enemy && tg.enemy.clone()); if (!at) return;
+  while (pings.filter(q => q.mine).length >= 3) { const i = pings.findIndex(q => q.mine); pings[i].el.remove(); pings.splice(i, 1); }
+  const el = document.createElement('div'); el.className = 'ping blue'; el.innerHTML = '<i></i><span></span>'; $('hud').appendChild(el);
+  pings.push({ p: at, red: false, t: 8, el, mine: true });
+  sTone(880, 1320, 0.08, 0.2, 'sine');
+}
+function pingTick(dt) {
+  const w = innerWidth, h = innerHeight;
+  camera.updateMatrixWorld();
+  for (let i = pings.length - 1; i >= 0; i--) {
+    const pg = pings[i]; pg.t -= dt;
+    if (pg.t <= 0 || !window.__started) { pg.el.remove(); pings.splice(i, 1); continue; }
+    const v = pg.p.clone().add(new V3(0, 0.25, 0)).project(camera);
+    const behind = v.z > 1;
+    let x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    if (behind) { x = w - x; y = h - 40; }
+    x = Math.max(20, Math.min(w - 20, x)); y = Math.max(40, Math.min(h - 20, y));   // 在屏幕外就贴着边显示
+    pg.el.style.left = x + 'px'; pg.el.style.top = y + 'px';
+    pg.el.style.opacity = pg.t < 1 ? pg.t : 1;
+    const m = Math.round(Math.hypot(pg.p.x - pos.x, pg.p.z - pos.z));
+    pg.el.lastChild.textContent = (pg.red ? T('敌人 ', 'Enemy ', 'Feind ') : '') + m + 'm';
+  }
+}
+addEventListener('mousedown', e => { if (e.button === 1 && locked) { e.preventDefault(); placePing(); } });   // 鼠标中键也能标点
+addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && document.activeElement?.tagName !== 'INPUT') placePing(); });
 function minimapTick(dt) {   // 整张地图固定不动（北边朝上），只有人在上面动
+  pingTick(dt);
   mmT += dt; mmSeeT -= dt;
   if (mmSeeT <= 0) { mmSeeT = 0.2; mmSee(); }
   if (mmT < 1 / 30) return; mmT = 0;   // 每秒画 30 次就够
@@ -4941,6 +5004,14 @@ function minimapTick(dt) {   // 整张地图固定不动（北边朝上），只
     g.globalAlpha = age < 0.3 ? 1 : Math.max(0.15, 1 - (age - 0.3) / 1.9);
     g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(x, y, r * 1.1, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#3a0000'; g.lineWidth = 1; g.stroke();
+    g.globalAlpha = 1;
+  }
+  for (const pg of pings) {   // 标点：蓝色菱形 / 红色闪的菱形
+    if (pg.red && (gameTime * 4 % 1) > 0.7) continue;
+    const [x, y] = toScr(pg.p.x, pg.p.z), q = r * 1.5;
+    g.globalAlpha = Math.min(1, pg.t);
+    g.fillStyle = pg.red ? '#ff3030' : '#2f8cff'; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q, y); g.lineTo(x, y + q); g.lineTo(x - q, y); g.closePath(); g.fill(); g.stroke();
     g.globalAlpha = 1;
   }
   if (!playerDead) {   // 自己：黄色箭头，尖头指向你看的方向
@@ -6137,6 +6208,7 @@ loop();
   btn(L('技能', 'SKILL'), 96, 306, ...key('KeyV'), 50);
   btn(L('道具', 'ITEM'), 156, 306, ...key('KeyG'), 50);
   btn(L('麦', 'MIC'), 216, 306, ...key('KeyB'), 50);
+  btn(L('标点', 'PING'), 276, 306, ...key('KeyN'), 50);   // 点一下蓝点，快点两下红点
   const pause = btn(L('暂停', 'PAUSE'), 20, 0, () => K('Escape', true), () => K('Escape', false), 50);
   pause.style.bottom = ''; pause.style.top = '16px';
   const takeBtn = btn(L('接管', 'TAKE'), 92, 16, ...key('KeyT'), 50);   // 观战时接管人机
@@ -6145,7 +6217,7 @@ loop();
   tc.querySelectorAll('.b').forEach(b => { if (b.textContent.length > 4) b.style.fontSize = '11px'; });
   // ---- 按钮位置和大小：设置里拖动 / 加减，存在本机 ----
   const allB = [...tc.querySelectorAll('.b')], joyEl = tc.querySelector('#joy');
-  const BIDS = ['fire', 'aim', 'jump', 'duck', 'reload', 'g1', 'g2', 'knife', 'pick', 'bomb', 'ult', 'skill', 'item', 'mic', 'pause', 'take'];
+  const BIDS = ['fire', 'aim', 'jump', 'duck', 'reload', 'g1', 'g2', 'knife', 'pick', 'bomb', 'ult', 'skill', 'item', 'mic', 'ping', 'pause', 'take'];
   allB.forEach((b, i) => { b.dataset.id = BIDS[i]; b.dataset.def = b.style.cssText; });
   let lay = (() => { try { return JSON.parse(localStorage.getItem('btnLayout') || '{}') || {}; } catch { return {}; } })();
   const saveLay = () => { try { localStorage.setItem('btnLayout', JSON.stringify(lay)); } catch {} };
@@ -6244,7 +6316,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207171549';
+window.__BUILD = '20261207172159';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
