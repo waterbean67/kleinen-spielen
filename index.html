@@ -3373,7 +3373,7 @@ addEventListener('mousedown', e => {
   if (e.button === 2) aimHeld = true;
 });
 addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && locked && document.activeElement?.tagName !== 'INPUT') inspect(); });   // Y 键 / 手机「检视」按钮
-addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.button === 2) aimHeld = false; if (e.button === 3 || e.button === 4) e.preventDefault(); });
+addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.button === 2) { aimHeld = false; rmbHeld = false; } if (e.button === 3 || e.button === 4) e.preventDefault(); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (!locked || e.repeat) return;
@@ -4145,7 +4145,7 @@ const SKILLS = {
   ult: [
     { id: 'overload', name: T('超载模式', 'Overload', 'Überladung'), desc: T('25 秒内跑得更快、射得更快；期间每杀一人就持续回血，并延长 5 秒', '25 s of faster movement and fire rate; each kill starts healing and adds 5 s', '25 s schneller laufen und schießen; jeder Kill heilt dauerhaft und gibt +5 s') },
     { id: 'anchor', name: T('重生锚点', 'Respawn Anchor', 'Rückkehr-Anker'), desc: T('原地放锚点倒计时 25 秒，随便跑；时间到或阵亡就回到锚点（阵亡会满血复活）', 'Drop an anchor and roam for 25 s; when time runs out or you die, you return to it (death revives you at full HP)', 'Anker setzen, 25 s frei bewegen; bei Zeitablauf oder Tod zurück zum Anker (Tod: volle HP)') },
-    { id: 'shield', name: T('盾牌', 'Riot Shield', 'Schutzschild'), desc: T('正面挡子弹，盾面打不坏；观察窗中三枪会碎，碎了盾还在，只是窗口挡不住子弹；左键肘击、右键冲盾，都能撞倒敌人；速度 75%；X 收盾 / 拿盾，长按 X 扔掉；没举盾时盾背在背上，挡住背后打来的子弹', 'Blocks bullets from the front; the plate is unbreakable; 3 hits shatter the window (the shield stays, but the window no longer stops bullets); LMB elbow, RMB shield charge, both knock enemies down; 75% speed; X lowers / raises, hold X to discard; while not raised it sits on your back and blocks shots from behind', 'Blockt frontal; die Platte ist unzerstörbar; 3 Treffer zerbrechen das Sichtfenster (Schild bleibt, Fenster stoppt keine Kugeln mehr); LMT Ellbogen, RMT Ansturm, beides wirft Gegner um; 75 % Tempo; X senken/heben, X halten zum Wegwerfen; nicht erhoben schützt es auf dem Rücken vor Schüssen von hinten') },
+    { id: 'shield', name: T('盾牌', 'Riot Shield', 'Schutzschild'), desc: T('正面挡子弹，盾面打不坏；观察窗中三枪会碎，碎了盾还在，只是窗口挡不住子弹；左键肘击、右键点一下冲一小段、按住一直冲锋，都能撞倒敌人；速度 75%；X 收盾 / 拿盾，长按 X 扔掉；没举盾时盾背在背上，挡住背后打来的子弹', 'Blocks bullets from the front; the plate is unbreakable; 3 hits shatter the window (the shield stays, but the window no longer stops bullets); LMB elbow, RMB tap = short dash, hold = rush, both knock enemies down; 75% speed; X lowers / raises, hold X to discard; while not raised it sits on your back and blocks shots from behind', 'Blockt frontal; die Platte ist unzerstörbar; 3 Treffer zerbrechen das Sichtfenster (Schild bleibt, Fenster stoppt keine Kugeln mehr); LMT Ellbogen, RMT tippen = kurzer Sprint, halten = Sturmangriff, beides wirft Gegner um; 75 % Tempo; X senken/heben, X halten zum Wegwerfen; nicht erhoben schützt es auf dem Rücken vor Schüssen von hinten') },
   ],
   small: [
     { id: 'smoke', name: T('烟幕手雷', 'Smoke Grenade', 'Rauchgranate'), desc: T('扔出一团烟，持续 5 秒；敌人在烟里或隔着烟都看不到你。冷却 15 秒', 'Throws a smoke cloud lasting 5 s; enemies inside it or looking through it cannot see you. 15 s cooldown', 'Rauchwolke für 5 s; Gegner darin oder dahinter sehen dich nicht. 15 s Abklingzeit') },
@@ -4214,7 +4214,8 @@ $('hud').appendChild(ovEl); $('hud').appendChild(flashEl);
 
 let ultCd = 0, overloadT = 0, ovRegen = false, regenAcc = 0, anchorT = 0;
 let backShieldFlash = 0, shieldActive = false, shieldUp = false, shieldHits = 0, xDownT = -1, xLong = false, xOnShield = false;
-let elbowT = 0, chargeT = 0, chargeCd = 0, chargeHit = new Set();
+let elbowT = 0, chargeT = 0, chargeCd = 0, chargeHit = new Set(), rushT = 0, rmbHeld = false, rmbDownT = 0;   // rushT：长按右键的持续冲锋
+window.__shieldUp = () => shieldUp;
 let smallCd = 0, coverCharges = 2, coverRecharge = COVER_CD, itemCount = ITEM_MAX, selfFlash = 0;
 const anchorPos = new V3();
 const projs = [], smokes = [], fires = [], covers = [], fxs = [];
@@ -4306,7 +4307,7 @@ function ultUp() {
 }
 function endShield(broken) {
   if (!shieldActive) return;
-  shieldActive = shieldUp = false; chargeT = 0; ultCd = ULT_CD; setGunVisible();
+  shieldActive = shieldUp = false; chargeT = 0; rushT = 0; ultCd = ULT_CD; setGunVisible();
   if (broken) { sNoise(0.5, 'highpass', 3000, 7000, 0.5, 0.7); sNoise(0.3, 'lowpass', 1200, 200, 0.4); addFeed(T('盾牌被打碎了', 'Your shield broke', 'Dein Schild ist zerbrochen'), true); }
 }
 function returnToAnchor() {
@@ -4322,7 +4323,7 @@ function anchorSave() {   // 阵亡时有锚点：满血回到锚点
 }
 function skillsOnDeath() {
   if (overloadT > 0) { overloadT = 0; ultCd = ULT_CD; }
-  endShield(false); chargeT = 0;
+  endShield(false); chargeT = 0; rushT = 0;
 }
 // 盾挡子弹：正面 ±78° 挡住；观察窗中三枪只碎窗，盾还在
 function skillBlock(dmg, from) {
@@ -4379,9 +4380,11 @@ function shieldElbow() {
   const b = frontBots(2.4, 0.55)[0];
   if (b) { damageBot(b, 'body', 25, false, T('肘击', 'Elbow', 'Ellbogen')); knock(b); sNoise(0.12, 'lowpass', 600, 150, 0.6, 1); }
 }
+// 右键：点一下 = 往前冲一小段；按住超过 0.25 秒 = 一直往前冲锋（最多 3 秒，松手就停）
 function shieldCharge() {
-  if (chargeT > 0 || chargeCd > 0) return;
-  chargeT = 0.45; chargeCd = 1.2; chargeHit = new Set();
+  if (chargeT > 0 || rushT > 0 || chargeCd > 0) return;
+  rmbHeld = true; rmbDownT = gameTime;
+  chargeT = 0.35; chargeCd = 0.8; chargeHit = new Set();
   sNoise(0.4, 'lowpass', 500, 150, 0.35, 1);
 }
 
@@ -4687,10 +4690,26 @@ function updateSkills(dt) {
       if (shieldActive && xDownT >= 0 && keys.KeyX && !xLong && gameTime - xDownT > 0.5) {   // 长按 X：扔掉盾
         xLong = true; endShield(false); addFeed(T('扔掉了盾牌', 'Shield discarded', 'Schild weggeworfen'));
       }
-      if (chargeT > 0) {   // 冲盾：往前冲 0.45 秒，撞到的敌人都倒地
+      if (rmbHeld && shieldUp && rushT <= 0 && gameTime - rmbDownT > 0.25) {   // 一直按着右键：变成冲锋
+        rushT = 3; chargeT = 0; chargeHit = new Set();
+        sNoise(0.6, 'lowpass', 400, 120, 0.4, 1); sTone(140, 90, 0.3, 0.2, 'sawtooth');
+      }
+      if (rushT > 0) {   // 冲锋：按住多久冲多久（最多 3 秒），可以边冲边转方向，撞到的敌人都倒地
+        rushT -= dt;
+        if (!rmbHeld || !shieldUp || rushT <= 0) { rushT = 0; chargeCd = 1.5; }
+        else {
+          const f = fwdFlat();
+          moveHorizontal(f.x * 7.5 * dt, f.z * 7.5 * dt, STANCES[stance].h);
+          for (const b of frontBots(1.6, 0.2)) if (!chargeHit.has(b)) {
+            chargeHit.add(b); damageBot(b, 'body', 25, false, T('冲锋', 'Shield Rush', 'Schildsturm')); knock(b);
+            sNoise(0.2, 'lowpass', 500, 120, 0.7, 1);
+          }
+        }
+      }
+      if (chargeT > 0) {   // 冲盾：点一下右键往前冲一小段（0.35 秒），撞到的敌人都倒地
         chargeT -= dt;
         const f = fwdFlat();
-        moveHorizontal(f.x * 9 * dt, f.z * 9 * dt, STANCES[stance].h);
+        moveHorizontal(f.x * 10 * dt, f.z * 10 * dt, STANCES[stance].h);
         for (const b of frontBots(1.6, 0.2)) if (!chargeHit.has(b)) {
           chargeHit.add(b); damageBot(b, 'body', 25, false, T('冲盾', 'Shield Charge', 'Schildansturm')); knock(b);
           sNoise(0.2, 'lowpass', 500, 120, 0.7, 1);
@@ -4741,7 +4760,7 @@ function updateSkills(dt) {
   bsEl.style.opacity = backShieldFlash > 0 ? 1 : 0;
   shieldVm.visible = shieldUp && !thirdPerson && !playerDead;
   if (shieldVm.visible) {
-    const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 ? 1 : 0;
+    const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 || rushT > 0 ? 1 : 0;
     shieldVm.position.set(0, -0.02 + Math.sin(bobPhase) * 0.008, -0.05 * c);
     const P = shieldVm.panels[0];   // 肘击时盾往左前方顶一下
     P.position.set(P.base.x - 0.04 * e, P.base.y - 0.02 * e, P.base.z - 0.1 * e);
@@ -4798,7 +4817,7 @@ function clearSkillWorld() {
   for (const s of smokes) scene.remove(s.g); smokes.length = 0;
   for (const fi of fires) scene.remove(fi.g); fires.length = 0;
   for (const c of covers) removeCover(c); covers.length = 0;
-  overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0;
+  overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0; rushT = 0;
 }
 function startRound() {
   if (matchOver) { matchOver = false; ourBomb = theirBomb = 0; roundNo = 0; addFeed(T('新的一局：5 回合，先赢 3 回合的一方获胜', 'New match: best of 5, first to 3 round wins', 'Neues Match: Best of 5, wer zuerst 3 Runden gewinnt')); }
@@ -6257,7 +6276,8 @@ loop();
   }
   dragLook(btn(L('开火', 'FIRE'), 36, 140, () => M('mousedown', 0), () => M('mouseup', 0), 84));
   let aim = false;
-  btn(L('瞄准', 'AIM'), 140, 50, b => { aim = !aim; M(aim ? 'mousedown' : 'mouseup', 2); }, b => b.classList.toggle('on', aim));
+  let shHold = false;   // 举盾时瞄准键 = 右键：点一下短冲，按住冲锋
+  btn(L('瞄准', 'AIM'), 140, 50, b => { if (window.__shieldUp?.()) { shHold = true; M('mousedown', 2); return; } aim = !aim; M(aim ? 'mousedown' : 'mouseup', 2); }, b => { if (shHold) { shHold = false; M('mouseup', 2); b.classList.remove('on'); return; } b.classList.toggle('on', aim); });
   btn(L('跳', 'JUMP'), 36, 40, ...key('Space'));
   btn(L('蹲', 'DUCK'), 236, 36, ...key('KeyC'));
   btn(L('换弹', 'RELOAD'), 140, 150, ...key('KeyR'), 50);
@@ -6379,7 +6399,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207204137';
+window.__BUILD = '20261207204319';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
