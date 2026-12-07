@@ -186,7 +186,9 @@
   #skillBar .sk.ready{border-color:#7CFC9A;opacity:1}
   #skillBar .sk.on{border-color:#ffb347;opacity:1;background:rgba(80,40,0,.5)}
   #skillBar .k{color:#ffd27a;font-weight:700;margin-right:5px}
-  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;background:#111;font-size:16px}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;font-size:16px;color:var(--lt,#0b3a44);background:var(--lb,#fff) repeating-linear-gradient(45deg,color-mix(in srgb,var(--la,#0ff) 7%,transparent) 0 2px,transparent 2px 16px);z-index:200}
+  #loading::before{content:"";width:42px;height:42px;border-radius:50%;border:4px solid color-mix(in srgb,var(--la,#0ff) 25%,transparent);border-top-color:var(--la,#0ff);animation:ldspin .8s linear infinite;order:-1}
+  @keyframes ldspin{to{transform:rotate(360deg)}}
   /* ===== 大厅新配色：白色背景 + #00ffff 青色 ===== */
   :root{--lb:#ffffff;--la:#00ffff;--lt:#0b3a44}
   #overlay{background:var(--lb) repeating-linear-gradient(45deg,color-mix(in srgb,var(--la) 07%,transparent) 0 2px,transparent 2px 16px);color:var(--lt)}
@@ -237,6 +239,7 @@
 <link rel="icon" href="icon-192.png"></head>
 <body>
 <div id="loading">正在加载 three.js …</div>
+<script>/* 加载界面一打开就用你选的大厅配色 */try{const c=JSON.parse(localStorage.getItem('lobbyCol')||'{}'),s=document.documentElement.style;if(c.bg)s.setProperty('--lb',c.bg);if(c.ac)s.setProperty('--la',c.ac);if(c.tx)s.setProperty('--lt',c.tx);}catch(e){}</script>
 <script>
   // 界面语言：开始界面右上角切换，存在浏览器里
   window.LANG = (() => { try { const v = localStorage.getItem('fpsLang'); return v === 'en' || v === 'de' ? v : 'zh'; } catch { return 'zh'; } })();
@@ -1426,11 +1429,11 @@ function updateOpts() {
     r.onload = () => window.__skin.load(r.result, ok => {
       if (!ok) { msg(T('只支持 64×64 或 64×32 的 PNG', 'Only 64×64 or 64×32 PNG works', 'Nur 64×64- oder 64×32-PNG')); return; }
       try { localStorage.setItem('mcSkin', r.result); } catch {}
-      draw(r.result); msg(T('换好了，切第三人称（滚轮）就能看到', 'Done — switch to third person (scroll) to see it', 'Fertig — mit dem Mausrad in die dritte Person wechseln'));
+      window.__netSkin && window.__netSkin();       draw(r.result); msg(T('换好了，切第三人称（滚轮）就能看到', 'Done — switch to third person (scroll) to see it', 'Fertig — mit dem Mausrad in die dritte Person wechseln'));
     });
     r.readAsDataURL(f);
   };
-  $('skinDel').onclick = () => { window.__skin.clear(); try { localStorage.removeItem('mcSkin'); } catch {} draw(null); msg(''); };
+  $('skinDel').onclick = () => { window.__skin.clear(); try { localStorage.removeItem('mcSkin'); } catch {} draw(null); msg(''); window.__netSkin && window.__netSkin(); };
 })();
 // ===== 大厅自定义配色：背景 / 主色 / 字体，存在本机 =====
 (() => {
@@ -2064,8 +2067,9 @@ function tpKnifeTick() {
 // 头、身体、手臂、腿换成贴了皮肤的方块；原来的身体零件藏起来（手套留着）
 tpkUp.userData.skArm = ['R', 0, 0.36]; tpkFo.userData.skArm = ['R', 1, 0.34];
 const SKIN_HIDE = new THREE.MeshBasicMaterial({ visible: false });
-const skinBoxes = [];
-let mcMat = null, mcOverMat = null, skinOn = false;
+let mcRig = null;   // 自己身上的方块皮肤
+let skinOn = false;
+const MC_SH = 0.34, MC_AX = 0.345;   // 肩膀转轴在上半身坐标里的位置
 // 一个方块：w,h,d 是米；u,v,pw,ph,pd 是皮肤图上的像素位置和尺寸；t0..t1 只取侧面的一段（手臂腿上下两节）
 function mcBox(w, h, d, u, v, pw, ph, pd, H, mat, t0 = 0, t1 = 1) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
@@ -2081,47 +2085,62 @@ function mcBox(w, h, d, u, v, pw, ph, pd, H, mat, t0 = 0, t1 = 1) {
   const m = new THREE.Mesh(g, mat); m.castShadow = true; m.userData.skinBox = true;
   return m;
 }
-function skinClear() {
-  for (const m of skinBoxes) m.parent && m.parent.remove(m);
-  skinBoxes.length = 0;
-  for (const m of BODY_PARTS) if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; }
-  skinOn = false;
-}
-// 方块人物：腿和手臂都是一整根直的方块，绕胯 / 肩膀转（不弯膝盖、不弯肘）
-const mcRig = { armR: null, armL: null, legR: null, legL: null };
-const MC_SH = 0.34, MC_AX = 0.345;   // 肩膀转轴在上半身坐标里的位置
-function skinBuild(img) {
-  skinClear();
+// 给一套身体（自己 / 联机里别人）套上方块皮肤：头、身体、直腿、直臂；原来的零件藏起来（打中判定还用原来的）
+function mcMake(img, spineG, hipsGr, parts, layer) {
   const H = img.height >= 64 ? 64 : 32, N = H === 64;
   const tex = new THREE.Texture(img); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
-  mcMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5 });
-  mcOverMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide });
-  const add = (parent, m, x, y, z, layer) => { m.position.set(x, y, z); if (layer) m.traverse(o => o.layers.set(BODY_LAYER)); parent.add(m); skinBoxes.push(m); return m; };
-  // 头 + 帽子层（第一人称不显示）
-  add(spine, mcBox(0.42, 0.42, 0.42, 0, 0, 8, 8, 8, H, mcMat), 0, 0.63, 0, true);
-  add(spine, mcBox(0.45, 0.45, 0.45, 32, 0, 8, 8, 8, H, mcOverMat), 0, 0.63, 0, true);
-  // 身体：从胯（0.69）到肩（1.38）
-  add(spine, mcBox(0.46, 0.69, 0.23, 16, 16, 8, 12, 4, H, mcMat), 0, 0.055, 0);
-  if (N) add(spine, mcBox(0.48, 0.71, 0.25, 16, 32, 8, 12, 4, H, mcOverMat), 0, 0.055, 0);
-  // 腿：转轴在胯部，方块往下挂
-  const limb = (parent, x, y, base, over, layer) => {
-    const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); skinBoxes.push(g);
-    g.add(mcBox(0.23, 0.69, 0.23, base[0], base[1], 4, 12, 4, H, mcMat));
-    if (over) g.add(mcBox(0.25, 0.71, 0.25, over[0], over[1], 4, 12, 4, H, mcOverMat));
-    g.children.forEach(m => { m.position.y = layer ? -0.285 : -0.345; });
-    if (layer) g.traverse(o => o.layers.set(BODY_LAYER));
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5 });
+  const over = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide });
+  const r = { boxes: [], hidden: [], tex, mats: [mat, over] };
+  const add = (parent, m, x, y, z, ly) => { m.position.set(x, y, z); if (ly) m.traverse(o => o.layers.set(BODY_LAYER)); parent.add(m); r.boxes.push(m); return m; };
+  add(spineG, mcBox(0.42, 0.42, 0.42, 0, 0, 8, 8, 8, H, mat), 0, 0.63, 0, layer);
+  add(spineG, mcBox(0.45, 0.45, 0.45, 32, 0, 8, 8, 8, H, over), 0, 0.63, 0, layer);
+  add(spineG, mcBox(0.46, 0.69, 0.23, 16, 16, 8, 12, 4, H, mat), 0, 0.055, 0);
+  if (N) add(spineG, mcBox(0.48, 0.71, 0.25, 16, 32, 8, 12, 4, H, over), 0, 0.055, 0);
+  const limb = (parent, x, y, base, ov, ly, armY) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); r.boxes.push(g);
+    g.add(mcBox(0.23, 0.69, 0.23, base[0], base[1], 4, 12, 4, H, mat));
+    if (ov) g.add(mcBox(0.25, 0.71, 0.25, ov[0], ov[1], 4, 12, 4, H, over));
+    g.children.forEach(m => { m.position.y = armY ? -0.285 : -0.345; m.castShadow = true; });
+    if (ly) g.traverse(o => o.layers.set(BODY_LAYER));
     return g;
   };
-  mcRig.legR = limb(hipsG, 0.115, 0.69, [0, 16], N && [0, 32]);
-  mcRig.legL = limb(hipsG, -0.115, 0.69, N ? [16, 48] : [0, 16], N && [0, 48]);
-  // 手臂：转轴在肩膀（第一人称只投影子）
-  mcRig.armR = limb(spine, MC_AX, MC_SH, [40, 16], N && [40, 32], true);
-  mcRig.armL = limb(spine, -MC_AX, MC_SH, N ? [32, 48] : [40, 16], N && [48, 48], true);
-  // 原来的身体零件全部藏起来
-  for (const m of BODY_PARTS) if (!m.userData.mat0) { m.userData.mat0 = m.material; m.material = SKIN_HIDE; }
-  skinOn = true;
+  r.legR = limb(hipsGr, 0.115, 0.69, [0, 16], N && [0, 32]);
+  r.legL = limb(hipsGr, -0.115, 0.69, N ? [16, 48] : [0, 16], N && [0, 48]);
+  r.armR = limb(spineG, MC_AX, MC_SH, [40, 16], N && [40, 32], layer, true);
+  r.armL = limb(spineG, -MC_AX, MC_SH, N ? [32, 48] : [40, 16], N && [48, 48], layer, true);
+  for (const m of parts) if (!m.userData.mat0) { m.userData.mat0 = m.material; m.material = SKIN_HIDE; r.hidden.push(m); }
+  return r;
 }
+function mcRemove(r) {
+  if (!r) return;
+  for (const m of r.boxes) m.parent && m.parent.remove(m);
+  for (const m of r.hidden) if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; }
+  r.tex.dispose(); r.mats.forEach(m => m.dispose());
+}
+function skinClear() { mcRemove(mcRig); mcRig = null; skinOn = false; }
+function skinBuild(img) { skinClear(); mcRig = mcMake(img, spine, hipsG, BODY_PARTS, true); skinOn = true; }
+// 联机里别人的皮肤：按网址缓存图片，套到对应的人身上
+const mcImgCache = new Map();
+function mcImg(url, cb) {
+  if (mcImgCache.has(url)) { const i = mcImgCache.get(url); if (i.complete && i.width) cb(i); else i.addEventListener('load', () => cb(i)); return; }
+  const i = new Image(); mcImgCache.set(url, i);
+  i.onload = () => { if (i.width === 64 && (i.height === 64 || i.height === 32)) cb(i); };
+  i.src = url;
+}
+function botSkin(b, url) {
+  if (b.mcUrl === url) return;
+  mcRemove(b.mc); b.mc = null; b.mcUrl = url;
+  if (!url) return;
+  mcImg(url, img => {
+    if (b.mcUrl !== url || b.mc) return;
+    b.mc = mcMake(img, b.spine, b.hips, b.meshes, false);
+    mcAim(b.mc.armR, GUN_AT.clone().add(new V3(0.005, -0.07, 0.08)));
+    mcAim(b.mc.armL, GUN_AT.clone().add(new V3(0, -0.02, -0.2)));
+  });
+}
+const skinOk = d => typeof d === 'string' && d.startsWith('data:image/png;base64,') && d.length < 80000;
 // 每帧摆姿势：走路时腿前后摆、手臂反着摆；拿着东西时手臂伸直指向手该在的位置
 const mcDown = new V3(0, -1, 0), mcTmp = new V3(), mcQ = new THREE.Quaternion();
 function mcAim(arm, target) {
@@ -5610,6 +5629,7 @@ function updateBots(dt) {
     b.legs[0].hip.rotation.x = sw; b.legs[1].hip.rotation.x = -sw;
     b.legs[0].knee.rotation.x = -Math.max(0, -Math.sin(b.phase)) * 0.8 * amp;
     b.legs[1].knee.rotation.x = -Math.max(0, Math.sin(b.phase)) * 0.8 * amp;
+    if (b.mc) { b.mc.legR.rotation.x = -sw * 1.6; b.mc.legL.rotation.x = sw * 1.6; }   // 套了方块皮肤的真人：直腿摆
     b.flashT -= dt; b.flash.visible = b.flashT > 0;
   }
   updateBomb(dt, active);
@@ -5640,7 +5660,7 @@ function updateBots(dt) {
 // ================= 联机：房主开房，朋友输房间号加入（手机电脑都能进） =================
 // 点对点连接（WebRTC），用公共的 PeerJS 服务牵线。房主的设备跑电脑人 / 炸弹 / 回合；
 // 每个真人占一个电脑人的位置（每边 5 个位置，没人的位置电脑人补）。真人把自己的位置 / 开枪发给房主，房主每秒 15 次把全场状态发给大家。
-const NET = { on: false, host: false, client: false, peer: null, conns: new Map(), hostConn: null, myId: '', code: '', roster: null, myShots: 0, sendT: 0, saveT: 0, name: '', retry: 0 };
+const NET = { on: false, host: false, client: false, peer: null, conns: new Map(), skins: {}, hostConn: null, myId: '', code: '', roster: null, myShots: 0, sendT: 0, saveT: 0, name: '', retry: 0 };
 window.NET = NET;
 const PEER_PFX = 'xyx-fps-room-', SLOTS = 5;
 // 不在同一个网也能连：先试直连（STUN 帮忙找到对方），直连不通（手机流量、公司网常见）就走中转（TURN）
@@ -5701,7 +5721,7 @@ function applyRoster() {
     b.tm = tm; b.k = k; b.human = e ? e.id : null;
     b.name = e ? esc(e.name) : b.baseName;
   }
-  renderLobby(); voiceSync();
+  renderLobby(); voiceSync(); netSkinsApply();
 }
 function renderLobby() {
   netRoomEl.style.display = NET.on ? 'block' : 'none';
@@ -5802,14 +5822,19 @@ function netLost(code) {
   if (!NET.client) return;
   Object.assign(NET, { on: false, client: false, hostConn: null, roster: null });
   mySlot = 0;
-  for (const b of bots) { b.human = null; b.name = b.baseName || b.name; }
+  for (const b of bots) { b.human = null; b.name = b.baseName || b.name; botSkin(b, null); }
+  NET.skins = {};
   voiceSync(); renderLobby();
   chatSys(T('和房主断开了，正在重连…', 'Lost the host, reconnecting…', 'Verbindung zum Host verloren, verbinde neu…'));
   NET.retry = 0; setTimeout(() => netJoin(code), 1500);
 }
+// 联机皮肤：自己的皮肤跟着「选队」一起发给房主，房主把所有人的皮肤发给大家
+function mySkin() { try { const d = localStorage.getItem('mcSkin'); return skinOk(d) ? d : null; } catch { return null; } }
+function netSkinsApply() { for (const b of bots) botSkin(b, b.human && NET.skins[b.human] || null); }
+window.__netSkin = () => { if (NET.on) netTeam(); };
 function netTeam() {
-  if (NET.host) hostAssign(NET.myId, NET.name, team);
-  else if (NET.client) sendHost({ t: 'team', tm: team, name: NET.name });
+  if (NET.host) { NET.skins[NET.myId] = mySkin(); hostAssign(NET.myId, NET.name, team); netBcast({ t: 'skins', s: NET.skins }); netSkinsApply(); }
+  else if (NET.client) sendHost({ t: 'team', tm: team, name: NET.name, sk: mySkin() });
 }
 
 // ---- 收到消息 ----
@@ -5819,7 +5844,7 @@ function netHandle(m, conn) {
   if (NET.host && conn) {   // 房主收到朋友发来的
     const sb = (() => { for (const t of ['T', 'CT']) { const k = NET.roster[t].findIndex(e => e && e.id === from); if (k >= 0) return [t, k]; } return null; })();
     const pup = sb && slotBot(sb[0], sb[1]);
-    if (m.t === 'team') hostAssign(from, m.name, m.tm === 'CT' ? 'CT' : 'T');
+    if (m.t === 'team') { if ('sk' in m) NET.skins[from] = skinOk(m.sk) ? m.sk : null; hostAssign(from, m.name, m.tm === 'CT' ? 'CT' : 'T'); netBcast({ t: 'skins', s: NET.skins }); netSkinsApply(); }
     else if (m.t === 'st' && pup && pup !== 'me') { if (m.rn === roundNo || m.al) netSet(pup, m.x, m.y, m.z, m.yaw, m.pitch, m.al, m.hp, m.sh); pup.h4 = !!m.h4; }
     else if (m.t === 'hit' && pup && Array.isArray(m.s)) {
       const tb = slotBot(m.s[0], m.s[1]), dmg = Math.min(200, Math.max(0, +m.dmg || 0));
@@ -5834,6 +5859,7 @@ function netHandle(m, conn) {
   }
   // 朋友收到房主发来的（房主自己发给自己也走这里）
   if (m.t === 'roster') { NET.roster = m.r; applyRoster(); }
+  else if (m.t === 'skins' && m.s && typeof m.s === 'object') { NET.skins = {}; for (const k in m.s) if (skinOk(m.s[k])) NET.skins[k] = m.s[k]; netSkinsApply(); }
   else if (m.t === 'snap' && NET.client) netApplySnap(m);
   else if (m.t === 'dmg') { const fb = Array.isArray(m.from) ? slotBot(m.from[0], m.from[1]) : null; damagePlayer(+m.dmg || 0, fb && fb !== 'me' ? fb : { name: '?', pos: pos.clone() }); }
   else if (m.t === 'killed') localKill(m.w, m.v, m.head);
@@ -6508,7 +6534,7 @@ window.__dbg = {
   sk: () => ({ ultCd, overloadT, anchorT, shieldActive, shieldUp, shieldHits, smallCd, coverCharges, itemCount, hp: playerHP, dead: playerDead, projs: projs.length, smokes: smokes.length, fires: fires.length, covers: covers.length }),
   hurtAt: (d, x, z) => { spawnProtectUntil = 0; damagePlayer(d, { name: 'test', pos: new V3(x, 0, z) }); },
   respawn: t => respawn(t), openAt, cellOcc,
-  render: () => renderFrame(), cam: camera, ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
+  render: () => renderFrame(), cam: camera, netMsg: m => netHandle(m, null), ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
   step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); },   // 手动推进 n 帧
 };
 
@@ -6748,7 +6774,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207211117';
+window.__BUILD = '20261207211448';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
