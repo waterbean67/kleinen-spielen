@@ -6152,17 +6152,36 @@ loop();
   const tcfg = window.__tcfg = (() => { const d = { sens: 1.5, gyro: 0, gyroSens: 1 }; try { Object.assign(d, JSON.parse(localStorage.getItem('touchCfg') || '{}')); } catch {} if (d.gyro) d.gyro = 2; return d; })();   // 以前的「只在开镜时」也当成开
   window.__tcfgSave = () => { try { localStorage.setItem('touchCfg', JSON.stringify(tcfg)); } catch {} };
   window.__gyroAsk = () => { try { const p = window.DeviceMotionEvent?.requestPermission?.(); if (p && p.catch) p.catch(() => {}); } catch {} };   // 苹果手机要先点同意
-  let gyroLast = 0;
+  let gyroLast = 0, gyroUp = null;
   addEventListener('devicemotion', e => {
     const r = e.rotationRate, now = performance.now(), dt = Math.min(0.05, (now - gyroLast) / 1000); gyroLast = now;
     if (!r || !tcfg.gyro || editing || document.getElementById('overlay').style.display !== 'none') return;
     // 开了就一直生效，不用开镜
-    const ang = ((screen.orientation?.angle ?? window.orientation ?? 90) + 360) % 360;
+    // 屏幕朝向：有的手机横屏时还报 0°，所以先看屏幕实际是宽还是高，横屏再分左横 / 右横
+    let ang = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+    const ag = e.accelerationIncludingGravity, land = innerWidth > innerHeight;
+    if (land && ang !== 90 && ang !== 270) ang = ag && ag.x != null ? (ag.x >= 0 ? 90 : 270) : 90;
+    if (!land) ang = ang === 180 ? 180 : 0;
+    // 屏幕的「上」和「右」在手机自己坐标里的方向（x 右、y 上、z 朝外，竖屏为准）
+    const su = ang === 90 ? [1, 0, 0] : ang === 270 ? [-1, 0, 0] : ang === 180 ? [0, -1, 0] : [0, 1, 0];
+    const sr = ang === 90 ? [0, -1, 0] : ang === 270 ? [0, 1, 0] : ang === 180 ? [-1, 0, 0] : [1, 0, 0];
+    // 真正的「天上」方向用重力算，手机斜着拿、平着拿，左右转都还是左右转
+    let u = su;
+    if (ag && ag.x != null && ag.y != null && ag.z != null) {
+      let g = [ag.x, ag.y, ag.z]; const n = Math.hypot(...g);
+      if (n > 4) {
+        g = g.map(v => v / n);
+        if (g[0] * su[0] + g[1] * su[1] + g[2] * (su[2] + 1) < 0) g = g.map(v => -v);   // 有的手机重力方向是反的
+        gyroUp = gyroUp ? gyroUp.map((v, i) => v * 0.8 + g[i] * 0.2) : g;
+        const m = Math.hypot(...gyroUp); u = gyroUp.map(v => v / m);
+      }
+    }
+    const w = [r.beta || 0, r.gamma || 0, r.alpha || 0];   // 绕手机 x / y / z 轴转的速度（度/秒）
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const ud = dot(sr, u), srh = sr.map((v, i) => v - u[i] * ud);   // 「右」去掉竖直的部分
+    const sl = Math.hypot(...srh) || 1;
     const k = 7.94 * tcfg.gyroSens * dt;   // 手机转 1° ≈ 视角转 1°（1 像素 ≈ 0.126°）
-    let dx, dy;
-    if (ang === 90) { dx = -(r.beta || 0) * k; dy = -(r.gamma || 0) * k; }   // 上下方向按真机反馈翻过来了
-    else if (ang === 270) { dx = (r.beta || 0) * k; dy = (r.gamma || 0) * k; }
-    else { dx = -(r.gamma || 0) * k; dy = (r.beta || 0) * k; }
+    let dx = -dot(w, u) * k, dy = dot(w, srh) / sl * k;   // 左右 = 绕「天上」转；上下 = 绕屏幕「右」转（方向按真机反馈）
     if (tcfg.invY) dy = -dy;   // 设置里可以自己反转
     if (tcfg.invX) dx = -dx;
     if (Math.abs(dx) + Math.abs(dy) < 0.03) return;   // 手稳着时的微小抖动不算
@@ -6337,7 +6356,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207191323';
+window.__BUILD = '20261207202118';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
