@@ -2126,25 +2126,34 @@ function skinCrop(img, x, y, w, h) {
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
 }
-let vmSkinMats = null;
+// 第一人称的手：套了皮肤就换成方块手臂（手也在方块末端），圆柱手臂和手套藏起来
+let vmSkin = null;
 function vmSkinApply(img) {
   vmSkinClear();
-  const N = img.height >= 64;
-  vmSkinMats = {
-    armR: skinCrop(img, 40, 23, 16, 9), armL: N ? skinCrop(img, 32, 55, 16, 9) : skinCrop(img, 40, 23, 16, 9),
-    handR: skinCrop(img, 44, 28, 4, 4), handL: N ? skinCrop(img, 36, 60, 4, 4) : skinCrop(img, 44, 28, 4, 4),
-  };
-  vmRoot.traverse(o => {
-    if (!o.isMesh || (o.material !== shirtMat && o.material !== gloveMat)) return;
-    const left = o.position.x < 0, arm = o.material === shirtMat;
-    o.userData.vm0 = o.material;
-    o.material = vmSkinMats[(arm ? 'arm' : 'hand') + (left ? 'L' : 'R')];
-  });
+  const H = img.height >= 64 ? 64 : 32, N = H === 64;
+  const tex = new THREE.Texture(img); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+  const over = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide });
+  vmSkin = { tex, mats: [mat, over], boxes: [], hidden: [] };
+  const list = [];
+  vmRoot.traverse(o => { if (o.isMesh && (o.material === shirtMat || o.material === gloveMat)) list.push(o); });
+  for (const o of list) {
+    o.userData.vm0 = o.material; o.material = SKIN_HIDE; vmSkin.hidden.push(o);
+    if (o.userData.vm0 !== shirtMat || !o.geometry.parameters) continue;
+    const L = o.geometry.parameters.height + 0.07, left = o.position.x < 0;
+    const [u, v] = left && N ? [32, 48] : [40, 16], ov = N ? (left ? [48, 48] : [40, 32]) : null;
+    // 圆柱的 +y 朝手肘，方块的上面（肩膀那头）也朝手肘；往手那头多伸出一截当手
+    const b = mcBox(0.085, L, 0.085, u, v, 4, 12, 4, H, mat, 0.35, 1);
+    b.position.y = -0.035; o.add(b); vmSkin.boxes.push(b);
+    if (ov) { const c = mcBox(0.093, L + 0.004, 0.093, ov[0], ov[1], 4, 12, 4, H, over, 0.35, 1); c.position.y = -0.035; o.add(c); vmSkin.boxes.push(c); }
+  }
 }
 function vmSkinClear() {
-  vmRoot.traverse(o => { if (o.userData.vm0) { o.material = o.userData.vm0; delete o.userData.vm0; } });
-  if (vmSkinMats) for (const m of Object.values(vmSkinMats)) { m.map.dispose(); m.dispose(); }
-  vmSkinMats = null;
+  if (!vmSkin) return;
+  for (const b of vmSkin.boxes) b.parent && b.parent.remove(b);
+  for (const o of vmSkin.hidden) if (o.userData.vm0) { o.material = o.userData.vm0; delete o.userData.vm0; }
+  vmSkin.tex.dispose(); vmSkin.mats.forEach(m => m.dispose());
+  vmSkin = null;
 }
 function skinClear() { mcRemove(mcRig); mcRig = null; skinOn = false; vmSkinClear(); }
 function skinBuild(img) { skinClear(); mcRig = mcMake(img, spine, hipsG, BODY_PARTS, true); skinOn = true; vmSkinApply(img); }
@@ -6801,7 +6810,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207211833';
+window.__BUILD = '20261207212008';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
