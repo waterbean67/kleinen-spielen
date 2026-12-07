@@ -4145,7 +4145,7 @@ const SKILLS = {
   ult: [
     { id: 'overload', name: T('超载模式', 'Overload', 'Überladung'), desc: T('25 秒内跑得更快、射得更快；期间每杀一人就持续回血，并延长 5 秒', '25 s of faster movement and fire rate; each kill starts healing and adds 5 s', '25 s schneller laufen und schießen; jeder Kill heilt dauerhaft und gibt +5 s') },
     { id: 'anchor', name: T('重生锚点', 'Respawn Anchor', 'Rückkehr-Anker'), desc: T('原地放锚点倒计时 25 秒，随便跑；时间到或阵亡就回到锚点（阵亡会满血复活）', 'Drop an anchor and roam for 25 s; when time runs out or you die, you return to it (death revives you at full HP)', 'Anker setzen, 25 s frei bewegen; bei Zeitablauf oder Tod zurück zum Anker (Tod: volle HP)') },
-    { id: 'shield', name: T('盾牌', 'Riot Shield', 'Schutzschild'), desc: T('正面挡子弹，盾面打不坏，脸部观察窗中三枪才碎；左键肘击、右键冲盾，都能撞倒敌人；速度 75%；X 收盾 / 拿盾，长按 X 扔掉', 'Blocks bullets from the front; the plate is unbreakable, only 3 hits on the face window break it; LMB elbow, RMB shield charge, both knock enemies down; 75% speed; X lowers / raises, hold X to discard', 'Blockt frontal; die Platte ist unzerstörbar, erst 3 Treffer ins Sichtfenster brechen es; LMT Ellbogen, RMT Ansturm, beides wirft Gegner um; 75 % Tempo; X senken/heben, X halten zum Wegwerfen') },
+    { id: 'shield', name: T('盾牌', 'Riot Shield', 'Schutzschild'), desc: T('正面挡子弹，盾面打不坏；观察窗中三枪会碎，碎了盾还在，只是窗口挡不住子弹；左键肘击、右键冲盾，都能撞倒敌人；速度 75%；X 收盾 / 拿盾，长按 X 扔掉；没举盾时盾背在背上，挡住背后打来的子弹', 'Blocks bullets from the front; the plate is unbreakable; 3 hits shatter the window (the shield stays, but the window no longer stops bullets); LMB elbow, RMB shield charge, both knock enemies down; 75% speed; X lowers / raises, hold X to discard; while not raised it sits on your back and blocks shots from behind', 'Blockt frontal; die Platte ist unzerstörbar; 3 Treffer zerbrechen das Sichtfenster (Schild bleibt, Fenster stoppt keine Kugeln mehr); LMT Ellbogen, RMT Ansturm, beides wirft Gegner um; 75 % Tempo; X senken/heben, X halten zum Wegwerfen; nicht erhoben schützt es auf dem Rücken vor Schüssen von hinten') },
   ],
   small: [
     { id: 'smoke', name: T('烟幕手雷', 'Smoke Grenade', 'Rauchgranate'), desc: T('扔出一团烟，持续 5 秒；敌人在烟里或隔着烟都看不到你。冷却 15 秒', 'Throws a smoke cloud lasting 5 s; enemies inside it or looking through it cannot see you. 15 s cooldown', 'Rauchwolke für 5 s; Gegner darin oder dahinter sehen dich nicht. 15 s Abklingzeit') },
@@ -4213,7 +4213,7 @@ const flashEl = document.createElement('div'); flashEl.style.cssText = 'position
 $('hud').appendChild(ovEl); $('hud').appendChild(flashEl);
 
 let ultCd = 0, overloadT = 0, ovRegen = false, regenAcc = 0, anchorT = 0;
-let shieldActive = false, shieldUp = false, shieldHits = 0, xDownT = -1, xLong = false, xOnShield = false;
+let backShieldFlash = 0, shieldActive = false, shieldUp = false, shieldHits = 0, xDownT = -1, xLong = false, xOnShield = false;
 let elbowT = 0, chargeT = 0, chargeCd = 0, chargeHit = new Set();
 let smallCd = 0, coverCharges = 2, coverRecharge = COVER_CD, itemCount = ITEM_MAX, selfFlash = 0;
 const anchorPos = new V3();
@@ -4250,7 +4250,7 @@ const shieldVm = new THREE.Group();
   box(-WW / 2 - 0.008, -WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04); box(WW / 2 - 0.008, WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04);   // 窗两边的框
   box(-0.26, 0.26, -0.32, -0.28, stripe, 0.028);                                    // 黄色警示条
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(WW, TOP - WY), glassM);        // 大观察窗
-  gl.position.set(0, (WY + TOP) / 2, 0.004); p.add(gl);
+  gl.position.set(0, (WY + TOP) / 2, 0.004); p.add(gl); p.glass = gl;
   p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = 0; p.winY = (WY + TOP) / 2;
   p.position.set(0, -0.06, -0.42);
   p.base = p.position.clone();
@@ -4296,7 +4296,7 @@ function ultDown() {
   else if (id === 'anchor') { anchorT = 25; anchorPos.copy(pos); anchorMesh.position.copy(pos); sTone(520, 1040, 0.3, 0.25, 'triangle'); sTone(780, 1560, 0.3, 0.18, 'triangle', 0.12); }
   else if (id === 'shield') {
     shieldActive = true; shieldUp = true; shieldHits = 0; xDownT = -1; xLong = false;
-    fireHeld = aimHeld = false; reloading = false; inspectT = 0; meleeT = 0; shieldVm.cracks.clear();
+    fireHeld = aimHeld = false; reloading = false; inspectT = 0; meleeT = 0; shieldVm.cracks.clear(); shieldVm.panels[0].glass.visible = true;
     sNoise(0.25, 'lowpass', 900, 300, 0.4, 1); sfxClick();
   }
 }
@@ -4324,21 +4324,39 @@ function skillsOnDeath() {
   if (overloadT > 0) { overloadT = 0; ultCd = ULT_CD; }
   endShield(false); chargeT = 0;
 }
-// 盾挡子弹：开枪的人在你正面 ±70° 以内就挡住，第三枪碎
+// 盾挡子弹：正面 ±78° 挡住；观察窗中三枪只碎窗，盾还在
 function skillBlock(dmg, from) {
-  if (!shieldUp || !from || !from.pos) return false;
+  if (!from || !from.pos) return false;
   const dx = from.pos.x - pos.x, dz = from.pos.z - pos.z, f = fwdFlat(), l = Math.hypot(dx, dz) || 1;
+  // 大招选了盾、但没举起来的时候：盾背在背上，从背后（正后方 ±60°）打来的子弹挡住
+  if (!shieldUp && skPick.ult === 'shield' && (dx * f.x + dz * f.z) / l < -0.5) {
+    sTone(900, 650, 0.06, 0.22, 'square'); sNoise(0.08, 'bandpass', 1500, 3000, 0.25, 2);   // 打在背盾上：闷闷的一声
+    backShieldFlash = 0.35;
+    return true;
+  }
+  if (!shieldUp) return false;
   if ((dx * f.x + dz * f.z) / l < 0.2) return false;   // 大盾挡得宽：正面约 ±78°
   // 盾面打不坏；只有打中脸部的观察窗（约三成的子弹，相当于爆头的位置）才算数，观察窗中三枪碎
   if (Math.random() < SHIELD_WINDOW_P) {
+    if (shieldHits >= 3) return false;   // 观察窗已经碎了：打到窗口的子弹直接穿过来打到你
     shieldHits++;
     sTone(2400, 1800, 0.08, 0.3, 'square'); sNoise(0.12, 'highpass', 5000, 8000, 0.4, 1);
+    const pn = shieldVm.panels[0];
     for (let k = 0; k < 3; k++) {   // 观察窗上的裂纹
       const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.06 + Math.random() * 0.05, 0.003), new THREE.MeshBasicMaterial({ color: 0xeaf4ff }));
-      const pn = shieldVm.panels[0];
       crack.position.set(pn.winX + (Math.random() - 0.5) * 0.26, pn.winY + (Math.random() - 0.5) * 0.24, 0.008); crack.rotation.z = Math.random() * Math.PI; pn.cracks.add(crack);
     }
-    if (shieldHits >= 3) endShield(true);
+    if (shieldHits >= 3) {   // 第三枪：只有观察窗碎掉，盾还在手上
+      pn.cracks.clear(); pn.glass.visible = false;
+      for (let k = 0; k < 10; k++) {   // 窗框边上残留的碎玻璃
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.02 + Math.random() * 0.03, 0.02 + Math.random() * 0.04), new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.35, depthWrite: false }));
+        const side = k % 4, t = Math.random() - 0.5;
+        sh.position.set(side === 0 ? -0.14 : side === 1 ? 0.14 : t * 0.28, side === 2 ? -0.11 : side === 3 ? 0.19 : pn.winY + t * 0.3, 0.006);
+        sh.rotation.z = Math.random() * Math.PI; pn.cracks.add(sh);
+      }
+      sNoise(0.5, 'highpass', 3000, 7000, 0.5, 0.7);
+      addFeed(T('观察窗被打碎了（盾还在，窗口挡不住子弹了）', 'Shield window shattered (the shield still holds, the window no longer stops bullets)', 'Sichtfenster zerbrochen (Schild hält, das Fenster stoppt keine Kugeln mehr)'), true);
+    }
   } else {
     sTone(1600, 1200, 0.05, 0.18, 'square'); sNoise(0.06, 'bandpass', 3000, 5000, 0.2, 2);   // 打在盾面上：叮一声，没事
   }
@@ -4645,6 +4663,10 @@ function botShootCover(b, now) {
   hitCover(b.coverShot, 1);
 }
 
+const bsEl = document.createElement('div');
+bsEl.style.cssText = 'position:absolute;left:50%;bottom:110px;transform:translateX(-50%);padding:4px 12px;border-radius:6px;background:rgba(40,90,160,.6);border:1px solid #8cc4ff;color:#fff;font:bold 13px sans-serif;opacity:0;transition:opacity .15s;pointer-events:none';
+bsEl.textContent = T('背盾挡住了背后的子弹', 'Back shield blocked a shot', 'Rückenschild hat einen Schuss geblockt');
+$('hud').appendChild(bsEl);
 function updateSkills(dt) {
   updateThrowAim(dt);
   const active = locked || window.__botsAlways;
@@ -4715,6 +4737,8 @@ function updateSkills(dt) {
     if (u >= 1) { scene.remove(x.m); x.m.geometry.dispose(); x.m.material.dispose(); fxs.splice(i, 1); }
   }
   // 画面
+  backShieldFlash = Math.max(0, backShieldFlash - dt);   // 背盾挡住子弹时，屏幕下方闪一下提示
+  bsEl.style.opacity = backShieldFlash > 0 ? 1 : 0;
   shieldVm.visible = shieldUp && !thirdPerson && !playerDead;
   if (shieldVm.visible) {
     const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 ? 1 : 0;
@@ -4733,7 +4757,7 @@ function updateSkills(dt) {
   let u;
   if (overloadT > 0) u = `${skName('ult')} ${fmtT(overloadT)}`;
   else if (anchorT > 0) u = `${skName('ult')} ${fmtT(anchorT)}`;
-  else if (shieldActive) u = `${skName('ult')} ${3 - shieldHits}/3${shieldUp ? '' : T('（收起）', ' (lowered)', ' (gesenkt)')}`;
+  else if (shieldActive) u = `${skName('ult')} ${shieldHits >= 3 ? T('窗碎了', 'window broken', 'Fenster kaputt') : (3 - shieldHits) + '/3'}${shieldUp ? '' : T('（收起）', ' (lowered)', ' (gesenkt)')}`;
   else u = `${skName('ult')} ${ultCd > 0 ? fmtT(ultCd) : ready}`;
   skUEl.innerHTML = `<span class="k">X</span>${u}`;
   skUEl.className = 'sk' + (ultCd <= 0 ? ' ready' : '') + (overloadT > 0 || anchorT > 0 || shieldActive ? ' on' : '');
@@ -6355,7 +6379,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207203416';
+window.__BUILD = '20261207204137';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
