@@ -3783,7 +3783,7 @@ function candidates(b) {
 // ---- 开枪：点射，命中率看距离、目标在不在跑、蹲没蹲、它瞄了多久 ----
 function botShoot(b, now, t) {
   if (now < b.nextShot) return;
-  const E = b.side === 'enemy';   // 敌人加强过：点射更长、停顿更短、更准、伤害更高
+  const E = true;   // 队友和敌人用同一套：点射更长、停顿更短、更准、伤害更高
   if (b.burst <= 0) { b.burst = (E ? 3 : 2) + Math.floor(Math.random() * 3); b.nextShot = now + (E ? 0.3 + Math.random() * 0.4 : 0.5 + Math.random() * 0.6); return; }
   b.burst--; b.nextShot = now + 0.1;
   const aim = targetPoint(t), dist = botEye(b).distanceTo(aim);
@@ -4042,12 +4042,6 @@ function bombJob(b) {
   if (gameTime > (b.offT || 0)) {   // 每隔 6~12 秒换个站位，守点 / 护包时也会走动
     b.offT = gameTime + 6 + Math.random() * 6;
     b.guardOff.set((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10);
-  }
-  // 队友更激进：除了带包 / 捡包 / 装好包后的事，三分之二的队友主动去找最近的敌人打
-  if (b.side === 'ally' && bomb.state !== 'planted' && bomb.holder !== b && bomb.fetcher !== b && b.id % 3 !== 0) {
-    let best = null, bd = Infinity;
-    for (const o of bots) if (o.alive && o.side === 'enemy') { const d = o.pos.distanceTo(b.pos); if (d < bd) { bd = d; best = o; } }
-    if (best) return { to: best.pos.clone() };
   }
   if (b.side === atkSide()) {
     if (bomb.state === 'carried' && bomb.holder === b) {
@@ -5179,7 +5173,7 @@ function updateBots(dt) {
         if (d < bd && canSee(b, tp)) { bd = d; best = t; }
       }
       if (best) {
-        if (b.target !== best || b.state !== 'combat') { b.react = b.side === 'ally' ? (0.9 + bd * 0.02 + Math.random() * 0.5) * 0.7 : 0.6 + bd * 0.015 + Math.random() * 0.35; b.settle = 0; }   // 队友反应快一点   // 发现你后要反应一会儿，越远越慢
+        if (b.target !== best || b.state !== 'combat') { b.react = 0.6 + bd * 0.015 + Math.random() * 0.35; b.settle = 0; }   // 队友和敌人一样：越远反应越慢   // 发现你后要反应一会儿，越远越慢
         b.target = best; b.sees = true; b.state = 'combat';
         b.lastSeen.copy(targetPos(best)); b.lastSeenT = now;
       } else {
@@ -6415,7 +6409,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207204444';
+window.__BUILD = '20261207205257';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
