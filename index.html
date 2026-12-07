@@ -4231,31 +4231,31 @@ const anchorMesh = new THREE.Group();
 }
 anchorMesh.visible = false; scene.add(anchorMesh);
 
-// 盾牌（第一人称）：两面，左手举左前方、右手举右前方，中间合拢，从观察窗看前面
+// 盾牌（第一人称）：一整块大盾挡在正前方，中间的大观察窗一直开到顶
 const shieldVm = new THREE.Group();
 {
   const plate = new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.55, roughness: 0.5 });
   const rim = new THREE.MeshStandardMaterial({ color: 0x15191d, metalness: 0.4, roughness: 0.6 });
   const stripe = new THREE.MeshStandardMaterial({ color: 0xd9a531, metalness: 0.3, roughness: 0.6 });
   const glassM = new THREE.MeshBasicMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.14, depthWrite: false });
-  const panels = [];
-  for (const s of [-1, 1]) {   // s = -1 左边那面，1 右边那面
-    const p = new THREE.Group();
-    const box = (x0, x1, y0, y1, m = plate, d = 0.025, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); p.add(b); };
-    const ix = -s * 0.15;   // 靠中间那条边
-    box(-0.15, 0.15, -0.62, 0.02); box(-0.15, 0.15, 0.1, 0.2);                       // 下半块 / 上沿
-    box(s > 0 ? -0.15 + 0.13 : -0.15, s > 0 ? 0.15 : 0.15 - 0.13, 0.02, 0.1);      // 小窗外侧那块
-    box(-0.155, 0.155, 0.195, 0.215, rim, 0.04); box(-0.155, 0.155, -0.635, -0.615, rim, 0.04);   // 上下包边
-    box(ix - 0.008, ix + 0.008, -0.635, 0.215, rim, 0.045);                          // 中间那条包边
-    box(-ix - 0.008, -ix + 0.008, -0.635, 0.215, rim, 0.04);                         // 外侧包边
-    box(-0.12, 0.12, -0.3, -0.26, stripe, 0.028);                                    // 黄色警示条
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), glassM);          // 靠里的小观察窗
-    gl.position.set(ix + s * 0.065, 0.06, 0.004); p.add(gl);
-    p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = ix + s * 0.065;
-    p.position.set(s * 0.128, -0.06, -0.4); p.rotation.set(0, -s * 0.42, 0);   // 两面在中间合拢，不留缝
-    p.base = p.position.clone(); p.side = s;
-    shieldVm.add(p); panels.push(p);
-  }
+  const p = new THREE.Group();
+  const box = (x0, x1, y0, y1, m = plate, d = 0.025, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); p.add(b); };
+  const HW = 0.32, WW = 0.3, WY = -0.12, TOP = 0.2;   // 盾宽 0.64；观察窗在正中间，宽 0.3，从 y=-0.12 一直开到顶上
+  box(-HW, HW, -0.62, WY);                                                          // 下半块
+  box(-HW, -WW / 2, WY, TOP); box(WW / 2, HW, WY, TOP);                              // 窗两边（到顶）
+  box(-HW - 0.005, -WW / 2, TOP - 0.005, TOP + 0.015, rim, 0.04); box(WW / 2, HW + 0.005, TOP - 0.005, TOP + 0.015, rim, 0.04);   // 两边的上包边
+  box(-HW - 0.005, HW + 0.005, -0.635, -0.615, rim, 0.04);                          // 下包边
+  box(-HW - 0.008, -HW + 0.008, -0.635, TOP + 0.015, rim, 0.04); box(HW - 0.008, HW + 0.008, -0.635, TOP + 0.015, rim, 0.04);   // 左右包边
+  box(-WW / 2, WW / 2, WY - 0.01, WY + 0.008, rim, 0.04);                            // 窗下沿
+  box(-WW / 2 - 0.008, -WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04); box(WW / 2 - 0.008, WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04);   // 窗两边的框
+  box(-0.26, 0.26, -0.32, -0.28, stripe, 0.028);                                    // 黄色警示条
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(WW, TOP - WY), glassM);        // 大观察窗
+  gl.position.set(0, (WY + TOP) / 2, 0.004); p.add(gl);
+  p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = 0; p.winY = (WY + TOP) / 2;
+  p.position.set(0, -0.06, -0.42);
+  p.base = p.position.clone();
+  shieldVm.add(p);
+  const panels = [p];
   shieldVm.panels = panels;
   shieldVm.cracks = { clear() { for (const p of panels) p.cracks.clear(); } };
 }
@@ -4328,15 +4328,15 @@ function skillsOnDeath() {
 function skillBlock(dmg, from) {
   if (!shieldUp || !from || !from.pos) return false;
   const dx = from.pos.x - pos.x, dz = from.pos.z - pos.z, f = fwdFlat(), l = Math.hypot(dx, dz) || 1;
-  if ((dx * f.x + dz * f.z) / l < 0.2) return false;   // 两面盾挡得更宽：正面约 ±78°
+  if ((dx * f.x + dz * f.z) / l < 0.2) return false;   // 大盾挡得宽：正面约 ±78°
   // 盾面打不坏；只有打中脸部的观察窗（约三成的子弹，相当于爆头的位置）才算数，观察窗中三枪碎
   if (Math.random() < SHIELD_WINDOW_P) {
     shieldHits++;
     sTone(2400, 1800, 0.08, 0.3, 'square'); sNoise(0.12, 'highpass', 5000, 8000, 0.4, 1);
     for (let k = 0; k < 3; k++) {   // 观察窗上的裂纹
       const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.06 + Math.random() * 0.05, 0.003), new THREE.MeshBasicMaterial({ color: 0xeaf4ff }));
-      const pn = shieldVm.panels[Math.random() < 0.5 ? 0 : 1];
-      crack.position.set(pn.winX + (Math.random() - 0.5) * 0.11, 0.06 + (Math.random() - 0.5) * 0.06, 0.008); crack.rotation.z = Math.random() * Math.PI; pn.cracks.add(crack);
+      const pn = shieldVm.panels[0];
+      crack.position.set(pn.winX + (Math.random() - 0.5) * 0.26, pn.winY + (Math.random() - 0.5) * 0.24, 0.008); crack.rotation.z = Math.random() * Math.PI; pn.cracks.add(crack);
     }
     if (shieldHits >= 3) endShield(true);
   } else {
@@ -4719,10 +4719,9 @@ function updateSkills(dt) {
   if (shieldVm.visible) {
     const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 ? 1 : 0;
     shieldVm.position.set(0, -0.02 + Math.sin(bobPhase) * 0.008, -0.05 * c);
-    const [L, R] = shieldVm.panels;   // 肘击时左边那面往前顶，冲盾时两面一起合拢
-    L.position.set(L.base.x + 0.03 * e, L.base.y - 0.02 * e, L.base.z - 0.12 * e);
-    R.position.set(R.base.x, R.base.y + Math.sin(bobPhase + 1) * 0.004, R.base.z);
-    L.rotation.y = 0.42 + 0.2 * e; R.rotation.y = -0.42;
+    const P = shieldVm.panels[0];   // 肘击时盾往左前方顶一下
+    P.position.set(P.base.x - 0.04 * e, P.base.y - 0.02 * e, P.base.z - 0.1 * e);
+    P.rotation.set(0, 0.25 * e, 0.06 * e);
   }
   anchorMesh.visible = anchorT > 0;
   if (anchorMesh.visible) anchorMesh.rotation.y += dt * 1.5;
@@ -6356,7 +6355,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207203137';
+window.__BUILD = '20261207203416';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
