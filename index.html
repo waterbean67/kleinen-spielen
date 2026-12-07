@@ -2119,8 +2119,35 @@ function mcRemove(r) {
   for (const m of r.hidden) if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; }
   r.tex.dispose(); r.mats.forEach(m => m.dispose());
 }
-function skinClear() { mcRemove(mcRig); mcRig = null; skinOn = false; }
-function skinBuild(img) { skinClear(); mcRig = mcMake(img, spine, hipsG, BODY_PARTS, true); skinOn = true; }
+// 第一人称的手：把皮肤上的手臂和手剪下来，贴到端枪 / 拿刀的手臂（圆柱）和手（方块）上
+function skinCrop(img, x, y, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
+}
+let vmSkinMats = null;
+function vmSkinApply(img) {
+  vmSkinClear();
+  const N = img.height >= 64;
+  vmSkinMats = {
+    armR: skinCrop(img, 40, 23, 16, 9), armL: N ? skinCrop(img, 32, 55, 16, 9) : skinCrop(img, 40, 23, 16, 9),
+    handR: skinCrop(img, 44, 28, 4, 4), handL: N ? skinCrop(img, 36, 60, 4, 4) : skinCrop(img, 44, 28, 4, 4),
+  };
+  vmRoot.traverse(o => {
+    if (!o.isMesh || (o.material !== shirtMat && o.material !== gloveMat)) return;
+    const left = o.position.x < 0, arm = o.material === shirtMat;
+    o.userData.vm0 = o.material;
+    o.material = vmSkinMats[(arm ? 'arm' : 'hand') + (left ? 'L' : 'R')];
+  });
+}
+function vmSkinClear() {
+  vmRoot.traverse(o => { if (o.userData.vm0) { o.material = o.userData.vm0; delete o.userData.vm0; } });
+  if (vmSkinMats) for (const m of Object.values(vmSkinMats)) { m.map.dispose(); m.dispose(); }
+  vmSkinMats = null;
+}
+function skinClear() { mcRemove(mcRig); mcRig = null; skinOn = false; vmSkinClear(); }
+function skinBuild(img) { skinClear(); mcRig = mcMake(img, spine, hipsG, BODY_PARTS, true); skinOn = true; vmSkinApply(img); }
 // 联机里别人的皮肤：按网址缓存图片，套到对应的人身上
 const mcImgCache = new Map();
 function mcImg(url, cb) {
@@ -6774,7 +6801,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207211448';
+window.__BUILD = '20261207211833';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
@@ -6786,7 +6813,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       if (j.v && j.v !== window.__BUILD) {
         shown = true;
         const d = document.createElement('div');
-        d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;padding:8px 16px;border-radius:8px;background:#ffb400;color:#111;font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px #0008';
+        d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;padding:8px 16px;border-radius:8px;background:var(--la,#00ffff);color:var(--lt,#0b3a44);border:2px solid var(--lb,#fff);font:600 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 0 14px color-mix(in srgb,var(--la,#00ffff) 60%,transparent)';
         d.textContent = '有新版本 · 点这里更新';
         d.onclick = e => { e.stopPropagation(); location.reload(); };
         document.body.appendChild(d);
