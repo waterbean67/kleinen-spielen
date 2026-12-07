@@ -4581,7 +4581,7 @@ function minimapTick(dt) {   // 整张地图固定不动（北边朝上），只
   if (mmSeeT <= 0) { mmSeeT = 0.2; mmSee(); }
   if (mmT < 1 / 30) return; mmT = 0;   // 每秒画 30 次就够
   if (!mmBase) mmBase = mmBuild();
-  const Hc = window.__touch ? Math.min(210, innerHeight * 0.55) : Math.min(340, innerHeight * 0.5);
+  const Hc = window.__touch ? Math.min(150, innerHeight * 0.4) : Math.min(250, innerHeight * 0.36);
   const sc = Hc / (Z1 - Z0 + 4), Wc = (MAP_W * 2 + 4) * sc, dpr = Math.min(2, devicePixelRatio || 1);
   const key = Math.round(Hc * dpr);
   if (mmSize !== key) { mmSize = key; mmEl.width = Math.round(Wc * dpr); mmEl.height = Math.round(Hc * dpr); mmEl.style.width = Wc + 'px'; mmEl.style.height = Hc + 'px'; }
@@ -5915,7 +5915,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207170057';
+window.__BUILD = '20261207170341';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
