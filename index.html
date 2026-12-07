@@ -4583,7 +4583,7 @@ const shieldVm = new THREE.Group();
   shieldVm.cracks = { clear() { for (const p of panels) p.cracks.clear(); } };
 }
 shieldVm.position.set(0.0, -0.02, 0); shieldVm.visible = false; vmScene.add(shieldVm);
-// 第三人称 / 影子里的盾：只在开了盾牌大招时出现
+// 第三人称 / 影子里的盾：只在举着盾时出现
 const shieldTp = shieldVm.panels[0].clone();
 shieldTp.remove(shieldTp.children.find(o => o.isGroup));          // 裂纹不用复制
 shieldTp.glass = shieldTp.children.find(o => o.material && o.material.transparent);
@@ -4592,7 +4592,7 @@ shieldTp.visible = false; spine.add(shieldTp);
 let shieldTpPrev = false;
 function shieldTpTick() {
   if (shieldUp !== shieldTpPrev) { shieldTpPrev = shieldUp; setGunVisible(); }
-  const back = !shieldUp && shieldActive;   // 只有开了盾牌大招才显示：举着在身前，放下了背在背上
+  const back = false;   // 只在举着盾时显示，放下了不背在背上
   shieldTp.visible = !playerDead && (shieldUp || back);
   if (!shieldTp.visible) return;
   shieldTp.glass.visible = shieldVm.panels[0].glass.visible;
@@ -6810,7 +6810,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207212158';
+window.__BUILD = '20261207212225';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
