@@ -85,6 +85,16 @@
   #overlay .lang,#overlay .opts{display:flex;gap:8px;flex-wrap:wrap}
   #overlay .opts button{font:inherit;font-size:13px;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:7px 16px;cursor:pointer}
   #overlay .opts button.on{border-color:#ffb400;color:#fff;background:rgba(255,180,0,.12)}
+  #loadP1{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;max-width:980px}
+  #loadP1 button{font:inherit;text-align:left;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:5px}
+  #loadP1 button:hover{border-color:#5a5d60}
+  #loadP1 button.on{border-color:#ffb400;background:rgba(255,180,0,.1);color:#fff}
+  #loadP1 .nm{font-size:17px;font-weight:800;color:#fff}
+  #loadP1 .sk{font-size:12px;color:#ffb400;margin-left:8px;font-weight:600}
+  #loadP1 .ds{font-size:12px;opacity:.75;line-height:1.4;min-height:34px}
+  #loadP1 .st{display:grid;grid-template-columns:52px 1fr 30px;align-items:center;gap:6px;font-size:11px;opacity:.9}
+  #loadP1 .st i{display:block;height:5px;background:#2c3034;position:relative}
+  #loadP1 .st i b{position:absolute;left:0;top:0;bottom:0;background:#ffb400}
   #keyBinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;max-width:700px}
   #keyBinds button{display:flex;justify-content:space-between;gap:8px;font:inherit;font-size:13px;color:#ccc;background:#1b1f22;border:1px solid #3a3d40;padding:6px 10px;cursor:pointer}
   #keyBinds button b{color:#ffb400}
@@ -248,16 +258,17 @@
     <nav class="tabs">
       <button data-tab="play" class="on"><i>01</i><span data-en="Play" data-de="Spielen">开始游戏</span></button>
       <button data-tab="net"><i>02</i><span data-en="Online Lobby" data-de="Online-Lobby">联机大厅</span></button>
-      <button data-tab="arms"><i>03</i><span data-en="Weapon Skins" data-de="Waffen-Skins">武器皮肤</span></button>
-      <button data-tab="gacha"><i>04</i><span data-en="Draws" data-de="Ziehungen">抽卡</span></button>
-      <button data-tab="skills"><i>05</i><span data-en="Skills" data-de="Fähigkeiten">技能</span></button>
-      <button data-tab="settings"><i>06</i><span data-en="Settings" data-de="Einstellungen">设置</span></button>
-      <button data-tab="lang" class="langTab"><i>07</i><span>语言 Language Sprachen</span></button>
+      <button data-tab="loadout"><i>03</i><span data-en="Loadout" data-de="Ausrüstung">配装</span></button>
+      <button data-tab="arms"><i>04</i><span data-en="Weapon Skins" data-de="Waffen-Skins">武器皮肤</span></button>
+      <button data-tab="gacha"><i>05</i><span data-en="Draws" data-de="Ziehungen">抽卡</span></button>
+      <button data-tab="skills"><i>06</i><span data-en="Skills" data-de="Fähigkeiten">技能</span></button>
+      <button data-tab="settings"><i>07</i><span data-en="Settings" data-de="Einstellungen">设置</span></button>
+      <button data-tab="lang" class="langTab"><i>08</i><span>语言 Language Sprachen</span></button>
     </nav>
     <main class="pane">
       <section data-pane="play" class="on">
         <h2 data-en="Choose your side" data-de="Wähle deine Seite">选择阵营</h2>
-        <div class="mode"><span data-en="Round based · one life per round · 5 v 5 · bomb defusal" data-de="Rundenbasiert · ein Leben pro Runde · 5 gegen 5 · Bombenentschärfung">回合制 · 每回合一条命 · 5 v 5 · 爆破模式</span></div>
+        <div class="mode"><span data-en="Best of 5 rounds · first to 3 wins · one life per round · 5 v 5 · bomb defusal" data-de="Best of 5 · wer zuerst 3 Runden gewinnt · ein Leben pro Runde · 5 gegen 5 · Bombenentschärfung">5 回合制 · 先赢 3 回合获胜 · 每回合一条命 · 5 v 5 · 爆破模式</span></div>
         <div class="sides">
           <button data-sel="T" class="side t"><b data-en="Attackers" data-de="Angreifer">进攻方</b><small data-en="South spawn · carry the bomb to site A or B and plant it" data-de="Südstart · Bombe zu Platz A oder B bringen und legen">南边出生 · 把炸弹带到 A / B 包点装上</small></button>
           <button data-sel="CT" class="side ct"><b data-en="Defenders" data-de="Verteidiger">防守方</b><small data-en="North spawn · hold the sites and defuse the bomb" data-de="Nordstart · Plätze halten und Bombe entschärfen">北边出生 · 守住包点，装了就去拆</small></button>
@@ -280,6 +291,15 @@
             <button id="netGo" class="go2" data-en="Enter the match" data-de="Ins Match">进入对局</button>
           </div>
         </div>
+      </section>
+      <section data-pane="loadout">
+        <h2 data-en="Loadout" data-de="Ausrüstung">配装</h2>
+        <div class="lbl" data-en="Slot 1 · Primary (click to equip)" data-de="Platz 1 · Primärwaffe (anklicken zum Ausrüsten)">1 号位 · 主武器（点一下装备）</div>
+        <div id="loadP1"></div>
+        <div class="lbl" style="margin-top:14px" data-en="Slot 2 · Sniper" data-de="Platz 2 · Scharfschütze">2 号位 · 狙击</div>
+        <div class="hint" style="text-align:left" data-en="AWP · bolt-action, one shot kills (more weapons coming)" data-de="AWP · Repetierer, ein Treffer tötet (weitere Waffen folgen)">AWP · 栓动狙击，打中就死（以后会加更多枪）</div>
+        <div class="lbl" style="margin-top:14px" data-en="Slot 3 · Melee" data-de="Platz 3 · Nahkampf">3 号位 · 近战</div>
+        <div class="hint" style="text-align:left" data-en="Knife · change its skin under Weapon Skins" data-de="Messer · Skin unter Waffen-Skins ändern">刀 · 皮肤在「武器皮肤」里换</div>
       </section>
       <section data-pane="arms" class="skins">
         <h2 data-en="Weapon Skins" data-de="Waffen-Skins">武器皮肤</h2>
@@ -1324,7 +1344,7 @@ function updateOpts() {
   const al = window.__getAssist?.() ?? 2;   // 辅助瞄准：电脑和手机都有
   $('optAssist').textContent = T('辅助瞄准：', 'Aim assist: ', 'Zielhilfe: ') + [T('关', 'OFF', 'AUS'), T('弱', 'WEAK', 'SCHWACH'), T('中', 'MEDIUM', 'MITTEL'), T('强', 'STRONG', 'STARK')][al];
   $('optAssist').classList.toggle('on', al > 0);
-  renderBinds();
+  renderBinds(); renderLoadout();
   const bv = window.__BUILD || '';   // 网站版才有：yyyyMMddHHmmss（UTC）
   $('verTag').textContent = T('版本：', 'Version: ', 'Version: ') + (bv ? new Date(Date.UTC(+bv.slice(0, 4), +bv.slice(4, 6) - 1, +bv.slice(6, 8), +bv.slice(8, 10), +bv.slice(10, 12))).toLocaleString() : T('本地', 'local', 'lokal'));
 }
@@ -2218,6 +2238,7 @@ function applyGunSkin(id) {
   vmViolet.g.visible = worldViolet.g.visible = v;
   vmM7.muzzle.position.z = worldM7.muzzle.position.z = v ? VIOLET_MUZZLE_Z : -0.84;
   setGlass(GUN_SKINS.find(s => s.id === id).glass || null);   // 玻璃枪皮：原版枪身换成玻璃材质
+  window.__p1Apply?.();
 }
 applyGunSkin(gunSkin);
 const gunSkinListEl = $('gunSkinList');
@@ -2537,12 +2558,24 @@ function buildM14(isVM) {
   const strap = zyShape(p => { p.m(0.098, -0.022); p.l(0.106, -0.022); p.l(0.131, -0.106); p.l(0.124, -0.108); });
   mesh(slabGeo(strap, 0.024, 0.0025), M.gold, g);
   for (let i = 0; i < 6; i++) gBox(g, 0.0335, 0.0016, 0.01, M.goldDark, 0, -0.04 - i * 0.012, 0.084 + i * 0.0035).rotation.x = -0.3;
-  // ---- 20 发直弹匣：大理石 + 金底板 + 金色弹匣井 ----
+  // ---- 50 发双弹鼓：短颈 + 左右两个大理石鼓 + 金边 + 金色弹匣井 ----
   gBox(g, 0.056, 0.008, 0.09, M.gold, 0, -0.046, -0.082);
-  const mag = zyShape(p => { p.m(-0.045, -0.048); p.l(-0.118, -0.048); p.l(-0.124, -0.17); p.q(-0.123, -0.178, -0.115, -0.178); p.l(-0.055, -0.172); p.q(-0.047, -0.17, -0.047, -0.162); });
-  mesh(slabGeo(mag, 0.032, 0.004), M.marble, g);
-  for (const y of [-0.08, -0.11, -0.14]) gBox(g, 0.0335, 0.0022, 0.07, M.gold, 0, y, -0.084);
-  gBox(g, 0.036, 0.01, 0.078, M.gold, 0, -0.178, -0.085);
+  const neck = zyShape(p => { p.m(-0.048, -0.048); p.l(-0.118, -0.048); p.l(-0.12, -0.1); p.l(-0.05, -0.1); });
+  mesh(slabGeo(neck, 0.03, 0.003), M.marble, g);
+  gBox(g, 0.032, 0.0025, 0.072, M.gold, 0, -0.075, -0.084);
+  for (const s of [-1, 1]) {
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.034, 40), M.marble);
+    drum.rotation.z = Math.PI / 2; drum.position.set(s * 0.02, -0.15, -0.085); g.add(drum);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.003, 8, 40), M.gold);
+    rim.rotation.y = Math.PI / 2; rim.position.set(s * 0.038, -0.15, -0.085); g.add(rim);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 24), M.gold);
+    cap.rotation.z = Math.PI / 2; cap.position.set(s * 0.0385, -0.15, -0.085); g.add(cap);
+    for (let i = 0; i < 6; i++) {   // 鼓面上放射状的金线
+      const a = i / 6 * Math.PI * 2, b = gBox(g, 0.0012, 0.0018, 0.03, M.gold, s * 0.0378, -0.15 + Math.sin(a) * 0.033, -0.085 + Math.cos(a) * 0.033);
+      b.rotation.x = -a;
+    }
+  }
+  gBox(g, 0.042, 0.014, 0.05, M.gold, 0, -0.104, -0.085);   // 两个鼓中间的金色连接块
   // ---- 护木：八角形大理石管 + 金箍 + 散热槽 + 金藤玫瑰 ----
   const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.4, 8), M.marble);
   hg.rotation.set(Math.PI / 2, Math.PI / 8, 0); hg.position.set(0, 0.038, -0.36); g.add(hg);
@@ -2564,9 +2597,16 @@ function buildM14(isVM) {
   gCyl(g, 0.0095, 0.32, M.silver, 0, 0.035, -0.7);
   gCyl(g, 0.0125, 0.03, M.gold, 0, 0.026, -0.74);
   gCyl(g, 0.0045, 0.18, M.goldDark, 0, 0.018, -0.65);
-  gCyl(g, 0.0148, 0.07, M.gold, 0, 0.035, -0.885);
-  for (const s of [-1, 1]) for (const z of [-0.868, -0.886, -0.904]) gBox(g, 0.004, 0.016, 0.008, M.dark, s * 0.0135, 0.035, z);
-  gCyl(g, 0.0155, 0.006, M.goldDark, 0, 0.035, -0.852);
+  // ---- 白色加长消音器 + 金色两端和刻线 ----
+  gCyl(g, 0.019, 0.22, M.marble, 0, 0.035, -0.965);
+  gCyl(g, 0.0205, 0.016, M.gold, 0, 0.035, -0.856); gCyl(g, 0.0205, 0.012, M.gold, 0, 0.035, -1.072);
+  for (const z of [-0.9, -0.94, -0.98, -1.02]) gCyl(g, 0.0193, 0.0025, M.gold, 0, 0.035, z);
+  gCyl(g, 0.006, 0.004, M.dark, 0, 0.035, -1.079);
+  // ---- 前握把：金色骨架 + 大理石握块（左手前面一点）----
+  const fg = zyShape(p => { p.m(-0.4, 0.004); p.l(-0.47, 0.004); p.l(-0.462, -0.016); p.l(-0.45, -0.088); p.q(-0.446, -0.096, -0.436, -0.096); p.l(-0.418, -0.096); p.q(-0.41, -0.092, -0.412, -0.084); p.l(-0.418, -0.016); });
+  fg.holes.push(holePoly([[-0.424, -0.022], [-0.452, -0.022], [-0.444, -0.078], [-0.426, -0.078]]));
+  mesh(slabGeo(fg, 0.022, 0.003), M.gold, g);
+  gBox(g, 0.026, 0.05, 0.02, M.marble, 0, -0.05, -0.435);
   // ---- 枪托：金色缓冲管 + 大理石镂空骨架 + 金托腮 + 暗红托底板 + 玫瑰 ----
   gCyl(g, 0.0145, 0.16, M.goldDark, 0, 0.045, 0.19);
   for (const z of [0.14, 0.17, 0.2, 0.23]) gCyl(g, 0.0152, 0.004, M.gold, 0, 0.045, z);
@@ -2600,7 +2640,7 @@ function buildM14(isVM) {
     ret.position.set(0, 0.118, -0.0742); g.add(ret);
   }
   g.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.renderOrder = 2; });
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.035, -0.925); g.add(muzzle);
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.035, -1.085); g.add(muzzle);   // 消音器前端
   return { g, muzzle };
 }
 // 第一人称：手 + M14（手的位置跟 M7 一样）
@@ -2766,7 +2806,8 @@ function sTone(f0, f1, len, vol, type = 'sine', delay = 0) {
 }
 // M7 枪声：有 m7 文件就播它（每发音调轻微随机，连射不像复读机），没有就用合成的消音“噗”声
 const sfxShot = () => {
-  if (m7Buf) { playBuf(m7Buf, 0.85); return; }   // 原声，不变调
+  if (primary === 'qbz') { sNoise(0.22, 'lowpass', 4800, 500, 1.0); sTone(160, 55, 0.13, 0.85); sNoise(0.05, 'highpass', 3500, 3500, 0.45); return; }   // QBZ 不带消音：更响更脆
+  if (m7Buf) { playBuf(m7Buf, 0.85, undefined, primary === 'mk47' ? 0.86 : primary === 'm14' ? 0.78 : 1); return; }   // 原声；MK47 / M14 口径大，音调低一点
   sNoise(0.16, 'lowpass', 2200, 300, 0.9); sTone(110, 45, 0.12, 0.7); sNoise(0.03, 'highpass', 3000, 3000, 0.25);
 };
 const sfxDry = () => sTone(1800, 1800, 0.03, 0.15, 'square');
@@ -2812,10 +2853,10 @@ function currentSpread() {
 }
 function muzzleWorld() {
   const awp = gunId === 'awp';
-  if (thirdPerson) return (awp ? worldAWP : worldM7).muzzle.getWorldPosition(new V3());
+  if (thirdPerson) return (awp ? worldAWP : p1world()).muzzle.getWorldPosition(new V3());
   vmCam.updateMatrixWorld(true);
   // 第一人称的枪在单独的场景里，坐标就是“相机坐标”，换算到世界里（两个相机视角不同，近似即可）
-  return (awp ? vmAWP : vmM7).muzzle.getWorldPosition(new V3()).applyQuaternion(camera.quaternion).add(camera.position);
+  return (awp ? vmAWP : p1vm()).muzzle.getWorldPosition(new V3()).applyQuaternion(camera.quaternion).add(camera.position);
 }
 function fire() {
   const now = performance.now() / 1000, G = curGun();
@@ -2825,7 +2866,7 @@ function fire() {
   if (ammo <= 0) { nextFire = now + 0.3; sfxDry(); startReload(); return; }
   ammo--; nextFire = (now - nextFire < 0.05 ? nextFire : now) + 60 / (G.rpm * fireRateMul()); lastShot = now;   // 连发时从上一发的预定时间往后排，射速不受帧率取整影响
   if (window.NET) NET.myShots++;
-  playerNoise = { r: gunId === 'awp' ? 70 : 40, t: gameTime };   // 枪声能传多远
+  playerNoise = { r: gunId === 'awp' ? 70 : (G.noise || 40), t: gameTime };   // 枪声能传多远
   lastFireGame = gameTime;                // 在安全区里开枪会暴露 3 秒
   camera.updateMatrixWorld();
   const s = currentSpread(), r = s * Math.sqrt(Math.random()), a = Math.random() * Math.PI * 2;
@@ -2837,7 +2878,8 @@ function fire() {
   if (hit && hit.object.userData.bot) {
     // 伤害：AWP 打哪都是 100（必死）；M7 打头 1/3 概率 100、2/3 概率 50，身体 34，腿 26
     const ud = hit.object.userData;
-    const dmg = gunId === 'awp' ? 100 : ud.part === 'head' ? (Math.random() < 1 / 3 ? 100 : 50) : ud.part === 'leg' ? 26 : 34;
+    const D = G.dmg || [34, 26, 50, 1 / 3];   // 每把枪自己的伤害：[身体, 腿, 爆头, 爆头必杀几率]
+    const dmg = gunId === 'awp' ? 100 : ud.part === 'head' ? (Math.random() < D[3] ? 100 : D[2]) : ud.part === 'leg' ? D[1] : D[0];
     damageBot(ud.bot, ud.part, dmg);
     blood(hit.point, dir.clone().negate());
   } else if (hit && hit.face) {
@@ -2871,6 +2913,259 @@ function startReload() {
   reloading = true; reloadT = 0; reloadClick = false;
   sfxClick();
 }
+// ================= 新枪：QBZ-191「霓虹守夜」/ MK47「樱金」（原创涂装）=================
+// 和 M7 同一套基准：原点在扳机上方，枪口朝 -z；瞄准镜中心 y = 0.1285、准心 y = 0.124；握把 / 左手位置跟 M7 一样
+const glowMat = (c, k = 2.2) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.4 });
+const QM = {
+  black: kMat(0x16181c, 0.55, 0.42), carbon: kMat(0x0b0c0e, 0.2, 0.75), steel: kMat(0x3c3f45, 0.9, 0.35),
+  blue: glowMat(0x1e8cff), blueDim: glowMat(0x1460c8, 1.1), red: glowMat(0xff2a33, 1.8), redPaint: kMat(0xb0141c, 0.3, 0.45),
+  gold: kMat(0xd9b45a, 1, 0.25), white: kMat(0xe9edf2, 0.1, 0.5),
+  smoke: new THREE.MeshPhysicalMaterial({ color: 0x1a1d24, metalness: 0, roughness: 0.12, transparent: true, opacity: 0.62, envMap: envTex, depthWrite: false }),
+  lens: VM_.lens,
+};
+const PM = {   // 樱金
+  pink: kMat(0xf0a3c3, 0.35, 0.3), pinkDeep: kMat(0xc95c8c, 0.35, 0.38), gold: kMat(0xe8c26c, 1, 0.2),
+  pearl: kMat(0xfff1f6, 0.15, 0.35), steel: kMat(0x55484e, 0.9, 0.35), dark: kMat(0x2a1f24, 0.4, 0.6), lens: VM_.lens,
+};
+function redDotSight(g, M, base, rim, isVM, dotColor = '#ff3a3a') {   // 小红点：底座 + 薄框，准心在 y = 0.124
+  const sf0 = g.children.length;
+  gBox(g, 0.03, 0.012, 0.06, base, 0, 0.092, -0.05);
+  const frame = rrShapeXY(0, 0.1285, 0.05, 0.046, 0.007); frame.holes.push(rrShapeXY(0, 0.1285, 0.045, 0.041, 0.006, true));
+  mesh(extrudeZ(frame, -0.082, -0.077, 0.0004), base, g);
+  const r2 = rrShapeXY(0, 0.1285, 0.0452, 0.0412, 0.006); r2.holes.push(rrShapeXY(0, 0.1285, 0.0438, 0.0398, 0.0058, true));
+  mesh(extrudeZ(r2, -0.0795, -0.0785, 0.0001), rim, g);
+  gBox(g, 0.008, 0.014, 0.02, base, 0.022, 0.1, -0.05);   // 侧面亮度旋钮座
+  g.children.slice(sf0).forEach(o => { o.userData.sightFrame = true; });
+  if (isVM) {
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.041), M.lens); glass.position.set(0, 0.1285, -0.0795); g.add(glass); glass.userData.sightFrame = true;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const cg = c.getContext('2d'); cg.fillStyle = dotColor; cg.beginPath(); cg.arc(64, 64, 6, 0, Math.PI * 2); cg.fill();
+    const ret = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.03), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ret.position.set(0, 0.124, -0.079); g.add(ret);
+  }
+}
+function railTeeth(g, mat, n, z0, y) {
+  const t = new THREE.InstancedMesh(railToothGeo, mat, n);
+  for (let i = 0; i < n; i++) t.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, y, z0 - i * 0.0101));
+  g.add(t);
+}
+const QBZ_MUZZLE_Z = -0.85, MK47_MUZZLE_Z = -0.86;
+function buildQBZ(isVM) {
+  const M = QM, g = new THREE.Group();
+  // ---- 上机匣：方正平顶，两侧蓝色发光线 ----
+  const upper = zyShape(p => { p.m(0.13, 0.022); p.l(-0.205, 0.022); p.l(-0.205, 0.074); p.l(-0.19, 0.08); p.l(0.115, 0.08); p.l(0.13, 0.07); });
+  mesh(slabGeo(upper, 0.06, 0.003), M.black, g);
+  for (const s of [-1, 1]) {
+    gBox(g, 0.0012, 0.0024, 0.3, M.blue, s * 0.0306, 0.068, -0.04);
+    gBox(g, 0.0012, 0.0024, 0.12, M.red, s * 0.0306, 0.03, 0.06);
+  }
+  // 左侧发光屏：画一点电路纹
+  const sc = document.createElement('canvas'); sc.width = 256; sc.height = 96;
+  const sg = sc.getContext('2d'); sg.fillStyle = '#04122a'; sg.fillRect(0, 0, 256, 96);
+  sg.strokeStyle = '#3ab0ff'; sg.lineWidth = 3; sg.strokeRect(4, 4, 248, 88);
+  sg.lineWidth = 2; for (let i = 0; i < 9; i++) { sg.beginPath(); const y = 14 + i * 8; sg.moveTo(14, y); sg.lineTo(70 + (i * 37) % 90, y); sg.lineTo(90 + (i * 37) % 90, y + 6); sg.lineTo(240, y + 6); sg.stroke(); }
+  sg.fillStyle = '#8fd4ff'; sg.font = '700 22px Arial'; sg.fillText('QBZ-191', 150, 30);
+  const scrMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.032), scrMat); p.position.set(s * 0.0312, 0.05, -0.08); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  gBox(g, 0.002, 0.016, 0.048, M.redPaint, 0.0305, 0.05, 0.01);   // 抛壳窗（红）
+  for (let i = 0; i < 4; i++) gBox(g, 0.004, 0.006, 0.008, M.blue, 0.032, 0.074, 0.03 + i * 0.012);   // 一排蓝色小灯
+  gBox(g, 0.046, 0.009, 0.02, M.black, 0, 0.082, 0.118); gBox(g, 0.01, 0.006, 0.01, M.red, 0.026, 0.083, 0.124);   // 拉机柄
+  // ---- 通长导轨 ----
+  gBox(g, 0.021, 0.006, 0.74, M.carbon, 0, 0.083, -0.25);
+  railTeeth(g, M.black, 72, 0.11, 0.0878);
+  // ---- 下机匣 + 护圈 + 扳机 ----
+  const lower = zyShape(p => { p.m(0.112, 0.022); p.l(-0.132, 0.022); p.l(-0.138, -0.01); p.l(-0.128, -0.05); p.l(-0.036, -0.05); p.l(-0.028, -0.019); p.l(0.112, -0.019); });
+  mesh(slabGeo(lower, 0.054, 0.003), M.black, g);
+  const guard = zyShape(p => { p.m(-0.028, -0.019); p.l(0.064, -0.019); p.q(0.07, -0.044, 0.052, -0.05); p.l(-0.022, -0.05); p.q(-0.03, -0.044, -0.028, -0.019); });
+  guard.holes.push(holePoly([[-0.02, -0.023], [0.056, -0.023], [0.06, -0.04], [0.048, -0.045], [-0.016, -0.045]]));
+  mesh(slabGeo(guard, 0.014, 0.0025), M.black, g);
+  const trig = zyShape(p => { p.m(0.006, -0.019); p.q(0.0, -0.032, 0.009, -0.043); p.l(0.0135, -0.042); p.q(0.006, -0.031, 0.0115, -0.019); });
+  mesh(slabGeo(trig, 0.0042, 0.0012), M.red, g);
+  // ---- 握把：黑 + 红色缠带 ----
+  const grip = zyShape(p => { p.m(0.058, -0.019); p.b(0.07, -0.04, 0.062, -0.06, 0.074, -0.072); p.l(0.088, -0.112); p.q(0.092, -0.12, 0.102, -0.12); p.l(0.122, -0.118); p.q(0.13, -0.116, 0.128, -0.106); p.l(0.102, -0.019); });
+  mesh(slabGeo(grip, 0.032, 0.006), M.black, g);
+  for (const y of [-0.06, -0.072, -0.084]) gBox(g, 0.0345, 0.008, 0.05, M.redPaint, 0, y, 0.096 + (y + 0.06) * -0.35).rotation.x = -0.32;
+  // ---- 护木：细长方管 + 两侧 M-LOK 长孔 + 蓝线 ----
+  const hg = zyShape(p => { p.m(-0.2, 0.004); p.l(-0.6, 0.004); p.l(-0.612, 0.016); p.l(-0.612, 0.066); p.l(-0.6, 0.078); p.l(-0.2, 0.078); });
+  for (const z of [-0.25, -0.33, -0.41, -0.49]) hg.holes.push(holeSlot(z, z - 0.05, 0.041, 0.008));
+  mesh(slabGeo(hg, 0.058, 0.004), M.black, g);
+  gBox(g, 0.04, 0.03, 0.4, M.carbon, 0, 0.041, -0.405);   // 孔里看到的内衬
+  for (const s of [-1, 1]) {
+    gBox(g, 0.0012, 0.0022, 0.4, M.blue, s * 0.0296, 0.072, -0.405);
+    gBox(g, 0.0012, 0.0022, 0.4, M.blueDim, s * 0.0296, 0.012, -0.405);
+    gBox(g, 0.0014, 0.06, 0.006, M.red, s * 0.0296, 0.041, -0.598);   // 前端红边
+  }
+  // ---- 枪管 + 枪口装置 ----
+  gCyl(g, 0.0105, 0.18, M.steel, 0, 0.035, -0.69);
+  gCyl(g, 0.0165, 0.07, M.black, 0, 0.035, -0.812);
+  for (const s of [-1, 1]) for (const z of [-0.795, -0.815, -0.835]) gBox(g, 0.004, 0.018, 0.009, M.carbon, s * 0.0158, 0.035, z);
+  gCyl(g, 0.0172, 0.004, M.blue, 0, 0.035, -0.777);
+  // ---- 棱角镂空前握把（蓝色描边）----
+  const fg = zyShape(p => { p.m(-0.36, 0.004); p.l(-0.5, 0.004); p.l(-0.5, -0.008); p.l(-0.44, -0.008); p.l(-0.4, -0.09); p.q(-0.396, -0.097, -0.386, -0.097); p.l(-0.374, -0.097); p.q(-0.366, -0.092, -0.37, -0.083); p.l(-0.386, -0.032); p.l(-0.36, -0.008); });
+  fg.holes.push(holePoly([[-0.394, -0.014], [-0.43, -0.014], [-0.4, -0.072], [-0.39, -0.048]]));
+  mesh(slabGeo(fg, 0.02, 0.0035), M.black, g);
+  const fgs = zyShape(p => { p.m(-0.44, -0.008); p.l(-0.448, -0.008); p.l(-0.407, -0.092); p.l(-0.4, -0.09); });
+  mesh(slabGeo(fgs, 0.022, 0.001), M.blue, g);
+  // ---- 弹匣：半透明烟黑，里面撒金色碎闪；黑底板 + 红边 ----
+  const mag = zyShape(p => { p.m(-0.05, -0.05); p.l(-0.124, -0.05); p.q(-0.142, -0.13, -0.15, -0.2); p.q(-0.148, -0.208, -0.138, -0.208); p.l(-0.084, -0.198); p.q(-0.074, -0.196, -0.075, -0.188); p.q(-0.064, -0.12, -0.05, -0.05); });
+  mesh(slabGeo(mag, 0.031, 0.0045), M.smoke, g);
+  let sd = 191; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) {
+    const t = rnd(), y = -0.06 - t * 0.135, z = -0.065 - t * t * 0.07 - rnd() * 0.05;
+    const f = gBox(g, 0.003, 0.003, 0.003, M.gold, (rnd() - 0.5) * 0.024, y, z); f.rotation.set(rnd() * 3, rnd() * 3, 0);
+  }
+  const base = zyShape(p => { p.m(-0.08, -0.196); p.l(-0.152, -0.206); p.l(-0.154, -0.218); p.l(-0.078, -0.208); });
+  mesh(slabGeo(base, 0.035, 0.003), M.black, g);
+  gBox(g, 0.0355, 0.0025, 0.07, M.red, 0, -0.212, -0.116);
+  // ---- 枪托：缓冲管 + 伸缩托 + 托腮 + 蓝线 ----
+  gCyl(g, 0.0145, 0.14, M.carbon, 0, 0.045, 0.19);
+  const stock = zyShape(p => { p.m(0.17, 0.08); p.l(0.345, 0.088); p.l(0.36, 0.076); p.l(0.362, -0.07); p.l(0.348, -0.078); p.l(0.3, -0.05); p.l(0.24, -0.006); p.l(0.17, 0.012); });
+  stock.holes.push(holePoly([[0.2, 0.06], [0.29, 0.066], [0.24, 0.02]]));
+  mesh(slabGeo(stock, 0.032, 0.003), M.black, g);
+  for (const s of [-1, 1]) { gBox(g, 0.0012, 0.0024, 0.15, M.blue, s * 0.0165, 0.072, 0.27); gBox(g, 0.0012, 0.08, 0.0024, M.red, s * 0.0165, 0.0, 0.335); }
+  const cheek = zyShape(p => { p.m(0.2, 0.08); p.l(0.33, 0.088); p.l(0.334, 0.1); p.l(0.21, 0.094); });
+  mesh(slabGeo(cheek, 0.028, 0.002), M.carbon, g);
+  const pad = zyShape(p => { p.m(0.358, 0.09); p.l(0.374, 0.09); p.q(0.379, 0.0, 0.375, -0.08); p.l(0.358, -0.08); });
+  mesh(slabGeo(pad, 0.036, 0.004), M.redPaint, g);
+  redDotSight(g, M, M.black, M.blue, isVM);
+  gBox(g, 0.006, 0.006, 0.006, M.red, -0.016, 0.1, -0.03);   // 瞄具底座上的小红灯（不挡视线）
+  g.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.renderOrder = 2; });
+  return { g };
+}
+function buildMK47(isVM) {
+  const M = PM, g = new THREE.Group();
+  // ---- 上机匣（珠光粉）+ 金色描边 ----
+  const upper = zyShape(p => { p.m(0.13, 0.022); p.l(-0.2, 0.022); p.l(-0.2, 0.072); p.l(-0.186, 0.079); p.l(0.112, 0.079); p.l(0.13, 0.068); });
+  mesh(slabGeo(upper, 0.058, 0.0035), M.pink, g);
+  for (const s of [-1, 1]) {
+    for (const y of [0.026, 0.075]) gBox(g, 0.0012, 0.0024, 0.32, M.gold, s * 0.0298, y, -0.035);
+    gBox(g, 0.002, 0.017, 0.05, M.dark, s * 0.0298, 0.05, -0.02);   // 抛壳窗
+  }
+  gBox(g, 0.0022, 0.011, 0.032, M.gold, 0.0302, 0.05, -0.022);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.025), new THREE.MeshBasicMaterial({ map: textTexture([['MK47', 8, 62, 60, '#fff3f8', 800], [T('樱金', 'SAKURA'), 200, 62, T(52, 40), '#ffe1a0'], ['7.62×39  ·  NO. 0047', 10, 112, 30, '#ffd6e6', 500]]), transparent: true, depthWrite: false }));
+  tag.position.set(-0.0298, 0.0, -0.06); tag.rotation.y = -Math.PI / 2; g.add(tag);
+  const tag2 = tag.clone(); tag2.position.set(0.0298, 0.0, -0.06); tag2.rotation.y = Math.PI / 2; g.add(tag2);
+  gBox(g, 0.044, 0.009, 0.022, M.gold, 0, 0.082, 0.118);   // 拉机柄
+  // ---- 导轨 ----
+  gBox(g, 0.021, 0.006, 0.62, M.pinkDeep, 0, 0.082, -0.19);
+  railTeeth(g, M.gold, 60, 0.1, 0.0868);
+  // ---- 下机匣 + AK 弹匣井 + 护圈 + 扳机 ----
+  const lower = zyShape(p => { p.m(0.112, 0.022); p.l(-0.134, 0.022); p.l(-0.14, -0.012); p.l(-0.128, -0.054); p.l(-0.034, -0.054); p.l(-0.028, -0.019); p.l(0.112, -0.019); });
+  mesh(slabGeo(lower, 0.054, 0.003), M.pink, g);
+  gBox(g, 0.056, 0.006, 0.1, M.gold, 0, -0.052, -0.083);
+  const guard = zyShape(p => { p.m(-0.028, -0.019); p.l(0.064, -0.019); p.q(0.07, -0.044, 0.052, -0.05); p.l(-0.022, -0.05); p.q(-0.03, -0.044, -0.028, -0.019); });
+  guard.holes.push(holePoly([[-0.02, -0.023], [0.056, -0.023], [0.06, -0.04], [0.048, -0.045], [-0.016, -0.045]]));
+  mesh(slabGeo(guard, 0.014, 0.0025), M.gold, g);
+  const trig = zyShape(p => { p.m(0.006, -0.019); p.q(0.0, -0.032, 0.009, -0.043); p.l(0.0135, -0.042); p.q(0.006, -0.031, 0.0115, -0.019); });
+  mesh(slabGeo(trig, 0.0042, 0.0012), M.gold, g);
+  // ---- 握把（粉 + 金背条 + 珍珠白侧片）----
+  const grip = zyShape(p => { p.m(0.058, -0.019); p.b(0.07, -0.04, 0.06, -0.058, 0.073, -0.068); p.b(0.084, -0.078, 0.074, -0.094, 0.086, -0.104); p.l(0.09, -0.114); p.q(0.094, -0.12, 0.104, -0.12); p.l(0.122, -0.118); p.q(0.13, -0.116, 0.128, -0.106); p.l(0.102, -0.019); });
+  mesh(slabGeo(grip, 0.032, 0.006), M.pink, g);
+  const strap = zyShape(p => { p.m(0.098, -0.022); p.l(0.106, -0.022); p.l(0.131, -0.106); p.l(0.124, -0.108); });
+  mesh(slabGeo(strap, 0.024, 0.0025), M.gold, g);
+  for (const s of [-1, 1]) { const pl = gBox(g, 0.0015, 0.05, 0.022, M.pearl, s * 0.0168, -0.068, 0.092); pl.rotation.x = -0.3; }
+  // ---- 护木（短）+ 金色长孔边 ----
+  const hg = zyShape(p => { p.m(-0.2, 0.004); p.l(-0.5, 0.004); p.l(-0.51, 0.016); p.l(-0.51, 0.066); p.l(-0.5, 0.078); p.l(-0.2, 0.078); });
+  for (const z of [-0.25, -0.33, -0.41]) hg.holes.push(holeSlot(z, z - 0.05, 0.041, 0.008));
+  mesh(slabGeo(hg, 0.062, 0.004), M.pink, g);
+  gBox(g, 0.044, 0.03, 0.3, M.dark, 0, 0.041, -0.355);
+  for (const s of [-1, 1]) for (const y of [0.012, 0.07]) gBox(g, 0.0012, 0.0024, 0.3, M.gold, s * 0.0316, y, -0.355);
+  // ---- 加长消音器：粉色 + 金环 ----
+  gCyl(g, 0.02, 0.33, M.pink, 0, 0.035, -0.69);
+  for (const z of [-0.53, -0.6, -0.67, -0.74, -0.81]) gCyl(g, 0.0208, 0.006, M.gold, 0, 0.035, z);
+  gCyl(g, 0.0212, 0.012, M.gold, 0, 0.035, -0.85); gCyl(g, 0.006, 0.004, M.dark, 0, 0.035, -0.857);
+  // ---- 短垂直前握把 ----
+  gCyl(g, 0.013, 0.05, M.pink, 0, -0.03, -0.43).rotation.x = 0;
+  gBox(g, 0.03, 0.008, 0.034, M.gold, 0, 0.0, -0.43); gCyl(g, 0.0145, 0.006, M.gold, 0, -0.056, -0.43).rotation.x = 0;
+  // ---- AK 大弯弹匣：粉色 + 金色加强筋 + 金底板 ----
+  const mag = zyShape(p => { p.m(-0.05, -0.054); p.l(-0.126, -0.054); p.q(-0.16, -0.14, -0.2, -0.218); p.q(-0.2, -0.228, -0.19, -0.23); p.l(-0.138, -0.218); p.q(-0.128, -0.214, -0.13, -0.206); p.q(-0.08, -0.13, -0.05, -0.054); });
+  mesh(slabGeo(mag, 0.03, 0.004), M.pink, g);
+  for (let i = 0; i < 5; i++) { const t = (i + 1) / 6, z = -0.09 - t * t * 0.085, y = -0.06 - t * 0.15; const r = gBox(g, 0.0315, 0.003, 0.045, M.gold, 0, y, z - 0.012); r.rotation.x = -0.55 - t * 0.5; }
+  const base = zyShape(p => { p.m(-0.138, -0.216); p.l(-0.2, -0.228); p.l(-0.203, -0.24); p.l(-0.136, -0.228); });
+  mesh(slabGeo(base, 0.034, 0.003), M.gold, g);
+  // ---- 折叠枪托：粉色大块 + 金边 + 珍珠白托腮 ----
+  gCyl(g, 0.0145, 0.1, M.gold, 0, 0.045, 0.175);
+  const stock = zyShape(p => { p.m(0.13, 0.078); p.l(0.35, 0.09); p.l(0.362, 0.078); p.l(0.364, -0.075); p.l(0.35, -0.084); p.l(0.29, -0.084); p.l(0.2, -0.01); p.l(0.13, 0.012); });
+  stock.holes.push(holePoly([[0.22, 0.05], [0.31, 0.06], [0.312, -0.04], [0.29, -0.06], [0.235, -0.008]]));
+  mesh(slabGeo(stock, 0.03, 0.003), M.pink, g);
+  for (const s of [-1, 1]) { gBox(g, 0.0012, 0.0026, 0.21, M.gold, s * 0.0155, 0.082, 0.245); gBox(g, 0.0012, 0.15, 0.0026, M.gold, s * 0.0155, 0.0, 0.355); }
+  const cheek = zyShape(p => { p.m(0.2, 0.08); p.l(0.335, 0.09); p.l(0.34, 0.1); p.l(0.21, 0.094); });
+  mesh(slabGeo(cheek, 0.028, 0.002), M.pearl, g);
+  const pad = zyShape(p => { p.m(0.36, 0.09); p.l(0.376, 0.09); p.q(0.381, 0.0, 0.377, -0.085); p.l(0.36, -0.085); });
+  mesh(slabGeo(pad, 0.036, 0.004), M.pinkDeep, g);
+  redDotSight(g, M, M.gold, M.pinkDeep, isVM, '#ff4fa0');
+  g.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.renderOrder = 2; });
+  return { g };
+}
+const vmQBZ = buildQBZ(true), worldQBZ = buildQBZ(false), vmMK47 = buildMK47(true), worldMK47 = buildMK47(false);
+vmM7.g.add(vmQBZ.g, vmMK47.g); worldM7.g.add(worldQBZ.g, worldMK47.g);
+for (const m of [worldQBZ, worldMK47]) m.g.traverse(o => { o.layers.set(BODY_LAYER); if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; });
+vmQBZ.g.visible = worldQBZ.g.visible = vmMK47.g.visible = worldMK47.g.visible = false;
+
+// ================= 配装：1 号位主武器可以选 =================
+// 数值：dmg = [身体, 腿, 爆头（非必杀时）, 爆头必杀几率]；handling 只用来在配装页显示
+const PRIMARY_DEFS = {
+  m7: { name: 'M7', auto: true, mag: 45, reserve: 90, rpm: 650, reload: 2.5, spread: 0.012, moveSpread: 0.045, adsMul: 0.1, recoil: 0.011, adsFov: 42, adsSpeed: 9,
+    hip: [0.15, -0.17, -0.40], ads: [0, -0.124, -0.15], dmg: [34, 26, 50, 1 / 3], noise: 40,
+    desc: T('消音突击步枪 · 弹匣大 · 很均衡', 'Suppressed assault rifle · big mag · balanced', 'Schallgedämpftes Sturmgewehr · großes Magazin · ausgewogen') },
+  qbz: { name: 'QBZ-191', auto: true, mag: 30, reserve: 120, rpm: 760, reload: 2.2, spread: 0.0105, moveSpread: 0.04, adsMul: 0.09, recoil: 0.0095, adsFov: 42, adsSpeed: 10,
+    hip: [0.15, -0.17, -0.40], ads: [0, -0.124, -0.15], dmg: [31, 24, 47, 1 / 3], noise: 46, skin: T('霓虹守夜', 'Neon Vigil', 'Neon-Wache'),
+    desc: T('突击步枪 · 射速快 · 后坐小 · 不带消音', 'Assault rifle · fast fire rate · low recoil · unsuppressed', 'Sturmgewehr · hohe Kadenz · wenig Rückstoß · ohne Dämpfer') },
+  m14: { name: 'M14', auto: true, mag: 50, reserve: 100, rpm: 540, reload: 2.1, spread: 0.007, moveSpread: 0.026, adsMul: 0.05, recoil: 0.0135, adsFov: 34, adsSpeed: 14,
+    hip: [0.15, -0.168, -0.40], ads: [0, -0.118, -0.16], dmg: [46, 34, 100, 1], noise: 36, skin: T('白金玫瑰', 'White Rose', 'Weiße Rose'),
+    desc: T('射手步枪 · 全自动 · 50 发弹鼓 · 消音 · 操控极高 · 爆头必杀', 'Marksman rifle · full-auto · 50-round drum · suppressed · top handling · headshots always kill', 'DMR · vollautomatisch · 50er-Trommel · gedämpft · beste Handhabung · Kopftreffer tödlich') },
+  mk47: { name: 'MK47', auto: true, mag: 40, reserve: 80, rpm: 600, reload: 2.7, spread: 0.013, moveSpread: 0.05, adsMul: 0.11, recoil: 0.0145, adsFov: 42, adsSpeed: 8,
+    hip: [0.15, -0.17, -0.40], ads: [0, -0.124, -0.15], dmg: [42, 32, 62, 0.45], noise: 38, skin: T('樱金', 'Sakura Gold', 'Sakura-Gold'),
+    desc: T('7.62 突击步枪 · 伤害高 · 消音 · 后坐大', '7.62 assault rifle · high damage · suppressed · heavy recoil', '7,62-Sturmgewehr · hoher Schaden · gedämpft · starker Rückstoß') },
+};
+const PRIMARY_ORDER = ['m7', 'qbz', 'm14', 'mk47'];
+let primary = (() => { try { const v = localStorage.getItem('primary'); return PRIMARY_DEFS[v] ? v : 'm7'; } catch { return 'm7'; } })();
+const p1vm = () => primary === 'm14' ? vmM14 : vmM7, p1world = () => primary === 'm14' ? worldM14 : worldM7;
+function applyPrimaryModel() {   // 换 1 号位的样子（QBZ / MK47 挂在 M7 里换掉原来的零件；M14 是单独一把）
+  const alt = primary === 'qbz' || primary === 'mk47';
+  if (!alt) applyGunSkin(gunSkin);   // M7：按枪皮显示
+  else {
+    for (const m of [vmM7, worldM7]) for (const o of m.parts) o.visible = false;
+    vmViolet.g.visible = worldViolet.g.visible = false;
+    vmM7.muzzle.position.z = worldM7.muzzle.position.z = primary === 'qbz' ? QBZ_MUZZLE_Z : MK47_MUZZLE_Z;
+  }
+  vmQBZ.g.visible = worldQBZ.g.visible = primary === 'qbz';
+  vmMK47.g.visible = worldMK47.g.visible = primary === 'mk47';
+  p1vm().muzzle.add(vmFlash); p1world().muzzle.add(tpFlash);   // 枪口火光挂到这把枪上
+}
+function setPrimary(id) {
+  if (!PRIMARY_DEFS[id]) return;
+  primary = id; try { localStorage.setItem('primary', id); } catch {}
+  Object.assign(M7, PRIMARY_DEFS[id]);
+  const holding = cur === 'gun' && gunId === 'm7';
+  GS.m7 = { has: true, ammo: M7.mag, reserve: M7.reserve };
+  if (holding) { ammo = M7.mag; reserve = M7.reserve; reloading = false; drawT = drawDur = DRAW_DUR; }
+  applyPrimaryModel(); setGunVisible();
+  slot1El.textContent = '1 ' + M7.name;
+}
+window.__p1Apply = () => { if (primary === 'qbz' || primary === 'mk47') applyPrimaryModel(); };   // 换 M7 枪皮后再盖一次
+function renderLoadout() {   // 配装页：每把枪一张卡片 + 属性条
+  const box = $('loadP1'); if (!box) return;
+  box.innerHTML = '';
+  const cl = v => Math.max(0.05, Math.min(1, v));
+  for (const id of PRIMARY_ORDER) {
+    const d = PRIMARY_DEFS[id];
+    const stats = [
+      [T('伤害', 'Damage', 'Schaden'), cl(d.dmg[0] / 52), d.dmg[0]],
+      [T('射速', 'Fire rate', 'Kadenz'), cl(d.rpm / 800), d.auto ? d.rpm : T('半自动', 'semi', 'halb')],
+      [T('精准', 'Accuracy', 'Präzision'), cl(1 - (d.spread + d.moveSpread * 0.3) / 0.03), ''],
+      [T('后坐控制', 'Recoil ctrl', 'Rückstoß'), cl(1 - d.recoil / 0.017), ''],
+      [T('操控', 'Handling', 'Handling'), cl(d.adsSpeed / 14 * 0.6 + (1 - d.reload / 3.2) * 1.3), ''],
+      [T('弹匣', 'Magazine', 'Magazin'), cl(d.mag / 50), d.mag],
+    ];
+    const b = document.createElement('button');
+    if (id === primary) b.className = 'on';
+    b.innerHTML = `<div><span class="nm">${d.name}</span>${d.skin ? `<span class="sk">${d.skin}</span>` : ''}</div><div class="ds">${d.desc}</div>` +
+      stats.map(([n, v, t]) => `<div class="st"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><span>${t}</span></div>`).join('');
+    b.onclick = e => { e.stopPropagation(); setPrimary(id); renderLoadout(); };
+    box.appendChild(b);
+  }
+}
 // ---- 丢枪（H）/ 捡枪（F）/ 检视（鼠标侧键） ----
 let hasGun = true, inspectT = 0, drawT = 0, prevIp = 0;
 let inspectDur = 2.6, drawDur = 0.5, animKey = null, animPrev = 0;   // 当前检视 / 掏刀动作的时长，正在播的刀动作
@@ -2881,7 +3176,8 @@ const MELEE_BONUS = 0.75;         // 所有近战攻击距离统一加 0.75 米
 const INSPECT_DUR = 2.6, DRAW_DUR = 0.5;
 function setGunVisible() {
   const g = cur === 'gun', k = cur === 'knife', m = g && gunId === 'm7', a = g && gunId === 'awp';
-  vmM7.g.visible = m; worldM7.g.visible = m;
+  const m14 = primary === 'm14';
+  vmM7.g.visible = worldM7.g.visible = m && !m14; vmM14.g.visible = worldM14.g.visible = m && m14;
   vmAWP.g.visible = a; worldAWP.g.visible = a;
   armsGun.visible = g;
   vmKnife.g.visible = k; worldKnife.g.visible = k; armsKnife.visible = k;
@@ -2932,7 +3228,7 @@ function insideSolid(x, y, z) {
 }
 const pickups = [];   // 地上的枪：{ id, g, vel, spin, resting, ammo, reserve }
 function spawnPickup(at, v, ammoN, reserveN, yawDrop, id = 'm7') {
-  const m = id === 'awp' ? buildAWP(false) : gunSkin === 'violet' ? buildM7Violet(false) : buildM7(false);   // 丢在地上的枪用当前枪皮
+  const m = id === 'awp' ? buildAWP(false) : primary === 'qbz' ? buildQBZ(false) : primary === 'mk47' ? buildMK47(false) : primary === 'm14' ? buildM14(false) : gunSkin === 'violet' ? buildM7Violet(false) : buildM7(false);   // 丢在地上的枪用当前枪皮
   m.g.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; });
   m.g.position.copy(at);
   m.g.rotation.set(0, yawDrop, 0, 'YXZ');
@@ -3101,6 +3397,7 @@ function placeThirdPersonCamera() {
 }
 
 const crossEl = $('cross'), magEl = $('mag'), resEl = $('res'), reloadTipEl = $('reloadTip'), viewEl = $('viewMode'), wnameEl = $('wname'), pickTipEl = $('pickTip'), slot1El = $('slot1'), slot2El = $('slot2'), slot3El = $('slot3');
+setPrimary(primary);   // 按上次配装装好 1 号位
 function updateWeapon(dt, hs) {
   const now = performance.now() / 1000;
   updatePickups(dt);
@@ -3914,20 +4211,35 @@ const anchorMesh = new THREE.Group();
 }
 anchorMesh.visible = false; scene.add(anchorMesh);
 
-// 盾牌（第一人称）：一整块挡在正前方，脸的位置开观察窗
+// 盾牌（第一人称）：两面，左手举左前方、右手举右前方，中间留一道缝看前面
 const shieldVm = new THREE.Group();
 {
   const plate = new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.55, roughness: 0.5 });
   const rim = new THREE.MeshStandardMaterial({ color: 0x15191d, metalness: 0.4, roughness: 0.6 });
-  const box = (x0, x1, y0, y1, m = plate, d = 0.025) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); shieldVm.add(b); };
-  box(-0.3, 0.3, -0.6, -0.035); box(-0.3, 0.3, 0.075, 0.16);           // 下半块 / 上沿
-  box(-0.3, -0.11, -0.035, 0.075); box(0.09, 0.3, -0.035, 0.075);       // 观察窗两边
-  box(-0.115, 0.095, -0.045, -0.035, rim, 0.04); box(-0.115, 0.095, 0.075, 0.085, rim, 0.04);   // 窗框
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.11), new THREE.MeshBasicMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.12, depthWrite: false }));
-  glass.position.set(-0.01, 0.02, 0.005); shieldVm.add(glass);
-  shieldVm.cracks = new THREE.Group(); shieldVm.add(shieldVm.cracks);
+  const stripe = new THREE.MeshStandardMaterial({ color: 0xd9a531, metalness: 0.3, roughness: 0.6 });
+  const glassM = new THREE.MeshBasicMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.14, depthWrite: false });
+  const panels = [];
+  for (const s of [-1, 1]) {   // s = -1 左边那面，1 右边那面
+    const p = new THREE.Group();
+    const box = (x0, x1, y0, y1, m = plate, d = 0.025, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); p.add(b); };
+    const ix = -s * 0.15;   // 靠中间那条边
+    box(-0.15, 0.15, -0.62, 0.02); box(-0.15, 0.15, 0.1, 0.2);                       // 下半块 / 上沿
+    box(s > 0 ? -0.15 + 0.13 : -0.15, s > 0 ? 0.15 : 0.15 - 0.13, 0.02, 0.1);      // 小窗外侧那块
+    box(-0.155, 0.155, 0.195, 0.215, rim, 0.04); box(-0.155, 0.155, -0.635, -0.615, rim, 0.04);   // 上下包边
+    box(ix - 0.008, ix + 0.008, -0.635, 0.215, rim, 0.045);                          // 中间那条包边
+    box(-ix - 0.008, -ix + 0.008, -0.635, 0.215, rim, 0.04);                         // 外侧包边
+    box(-0.12, 0.12, -0.3, -0.26, stripe, 0.028);                                    // 黄色警示条
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), glassM);          // 靠里的小观察窗
+    gl.position.set(ix + s * 0.065, 0.06, 0.004); p.add(gl);
+    p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = ix + s * 0.065;
+    p.position.set(s * 0.215, -0.06, -0.4); p.rotation.set(0, -s * 0.42, s * 0.05);
+    p.base = p.position.clone(); p.side = s;
+    shieldVm.add(p); panels.push(p);
+  }
+  shieldVm.panels = panels;
+  shieldVm.cracks = { clear() { for (const p of panels) p.cracks.clear(); } };
 }
-shieldVm.position.set(0.0, -0.02, -0.42); shieldVm.visible = false; vmScene.add(shieldVm);
+shieldVm.position.set(0.0, -0.02, 0); shieldVm.visible = false; vmScene.add(shieldVm);
 
 const projMats = {
   mini: new THREE.MeshStandardMaterial({ color: 0x3d4a2a, roughness: 0.6 }), smoke: new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.6 }),
@@ -3996,14 +4308,15 @@ function skillsOnDeath() {
 function skillBlock(dmg, from) {
   if (!shieldUp || !from || !from.pos) return false;
   const dx = from.pos.x - pos.x, dz = from.pos.z - pos.z, f = fwdFlat(), l = Math.hypot(dx, dz) || 1;
-  if ((dx * f.x + dz * f.z) / l < 0.34) return false;
+  if ((dx * f.x + dz * f.z) / l < 0.2) return false;   // 两面盾挡得更宽：正面约 ±78°
   // 盾面打不坏；只有打中脸部的观察窗（约三成的子弹，相当于爆头的位置）才算数，观察窗中三枪碎
   if (Math.random() < SHIELD_WINDOW_P) {
     shieldHits++;
     sTone(2400, 1800, 0.08, 0.3, 'square'); sNoise(0.12, 'highpass', 5000, 8000, 0.4, 1);
     for (let k = 0; k < 3; k++) {   // 观察窗上的裂纹
       const crack = new THREE.Mesh(new THREE.PlaneGeometry(0.06 + Math.random() * 0.05, 0.003), new THREE.MeshBasicMaterial({ color: 0xeaf4ff }));
-      crack.position.set(-0.01 + (Math.random() - 0.5) * 0.16, 0.02 + (Math.random() - 0.5) * 0.08, 0.008); crack.rotation.z = Math.random() * Math.PI; shieldVm.cracks.add(crack);
+      const pn = shieldVm.panels[Math.random() < 0.5 ? 0 : 1];
+      crack.position.set(pn.winX + (Math.random() - 0.5) * 0.11, 0.06 + (Math.random() - 0.5) * 0.06, 0.008); crack.rotation.z = Math.random() * Math.PI; pn.cracks.add(crack);
     }
     if (shieldHits >= 3) endShield(true);
   } else {
@@ -4385,8 +4698,11 @@ function updateSkills(dt) {
   shieldVm.visible = shieldUp && !thirdPerson && !playerDead;
   if (shieldVm.visible) {
     const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 ? 1 : 0;
-    shieldVm.position.set(-0.04 * e, -0.02 + Math.sin(bobPhase) * 0.008 - 0.02 * e, -0.42 - 0.1 * e - 0.05 * c);
-    shieldVm.rotation.set(0, 0.25 * e, 0.06 * e);
+    shieldVm.position.set(0, -0.02 + Math.sin(bobPhase) * 0.008, -0.05 * c);
+    const [L, R] = shieldVm.panels;   // 肘击时左边那面往前顶，冲盾时两面一起合拢
+    L.position.set(L.base.x + 0.03 * e + 0.04 * c, L.base.y - 0.02 * e, L.base.z - 0.12 * e);
+    R.position.set(R.base.x - 0.04 * c, R.base.y + Math.sin(bobPhase + 1) * 0.004, R.base.z);
+    L.rotation.y = 0.42 + 0.2 * e; R.rotation.y = -0.42;
   }
   anchorMesh.visible = anchorT > 0;
   if (anchorMesh.visible) anchorMesh.rotation.y += dt * 1.5;
@@ -4417,9 +4733,21 @@ let roundNo = 1, roundT = ROUND_T, roundOver = false, roundEndT = 0, specBot = n
 const bannerEl = document.createElement('div');
 bannerEl.style.cssText = 'position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;font-size:30px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none;white-space:nowrap';
 $('hud').appendChild(bannerEl);
+// 5 回合制：哪边先赢 3 回合，整场就结束，过一会儿重新开一局
+const WIN_ROUNDS = 3, MAX_ROUNDS = 5;
+let matchOver = false;
 function endRound(usWon, how) {
   roundOver = true; roundEndT = 5;
-  bannerEl.innerHTML = `<div style="color:${usWon ? '#7cc4ff' : '#ff8a7a'}">${usWon ? T('我方赢下这一回合', 'Your team wins the round', 'Dein Team gewinnt die Runde') : T('敌方赢下这一回合', 'The enemy wins the round', 'Der Gegner gewinnt die Runde')}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
+  const done = ourBomb >= WIN_ROUNDS || theirBomb >= WIN_ROUNDS;
+  if (done) {
+    matchOver = true; roundEndT = 8;
+    const weWin = ourBomb >= WIN_ROUNDS;
+    bannerEl.innerHTML = `<div style="color:${weWin ? '#7cc4ff' : '#ff8a7a'};font-size:1.25em">${weWin ? T('我方赢下整场比赛！', 'Your team wins the match!', 'Dein Team gewinnt das Match!') : T('敌方赢下整场比赛', 'The enemy wins the match', 'Der Gegner gewinnt das Match')}</div><div style="font-size:22px;font-weight:800;margin-top:6px;color:#fff">${ourBomb} : ${theirBomb}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
+    sTone(weWin ? 520 : 300, weWin ? 1040 : 150, 0.9, 0.35, 'triangle');
+    if (weWin) sTone(780, 1170, 0.7, 0.25, 'triangle', 0.25);
+    return;
+  }
+  bannerEl.innerHTML = `<div style="color:${usWon ? '#7cc4ff' : '#ff8a7a'}">${usWon ? T('我方赢下这一回合', 'Your team wins the round', 'Dein Team gewinnt die Runde') : T('敌方赢下这一回合', 'The enemy wins the round', 'Der Gegner gewinnt die Runde')}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how} · ${ourBomb} : ${theirBomb}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
   sTone(usWon ? 520 : 300, usWon ? 780 : 200, 0.5, 0.3, 'triangle');
 }
 function clearSkillWorld() {
@@ -4430,6 +4758,7 @@ function clearSkillWorld() {
   overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0;
 }
 function startRound() {
+  if (matchOver) { matchOver = false; ourBomb = theirBomb = 0; roundNo = 0; addFeed(T('新的一局：5 回合，先赢 3 回合的一方获胜', 'New match: best of 5, first to 3 round wins', 'Neues Match: Best of 5, wer zuerst 3 Runden gewinnt')); }
   roundNo++; roundT = ROUND_T; roundOver = false; bannerEl.innerHTML = '';
   clearSkillWorld();
   resetBots();
@@ -4441,7 +4770,7 @@ function startRound() {
 function updateRound(dt) {
   if (window.NET?.client) { const n = document.getElementById('nextRound'); if (n && roundOver) n.textContent = T(`下一回合马上开始`, `Next round soon`, `Nächste Runde gleich`); return; }   // 联机时回合由房主管
   if (!(locked || window.__botsAlways || window.NET?.on)) return;
-  if (window.__newMatch) { window.__newMatch = false; ourBomb = theirBomb = 0; roundNo = 1; roundT = ROUND_T; roundOver = false; bannerEl.innerHTML = ''; clearSkillWorld(); }
+  if (window.__newMatch) { window.__newMatch = false; matchOver = false; ourBomb = theirBomb = 0; roundNo = 1; roundT = ROUND_T; roundOver = false; bannerEl.innerHTML = ''; clearSkillWorld(); }
   if (roundOver) {
     roundEndT -= dt;
     const n = document.getElementById('nextRound');
@@ -4821,9 +5150,9 @@ function updateBots(dt) {
   const aliveA = bots.filter(b => b.side === 'ally' && b.alive).length + (playerDead ? 0 : 1);
   const aliveE = bots.filter(b => b.side === 'enemy' && b.alive).length;
   scoreEl.innerHTML = T(
-    `<span class="ally">我方 ${ourScore}</span> : <span class="enemy">${theirScore} 敌方</span>　·　存活 ${aliveA} v ${aliveE}　·　第 ${roundNo} 回合 ${fmtT(Math.max(0, roundT))}　·　回合比分 ${ourBomb} : ${theirBomb}　·　你 ${kills} 杀 ${deaths} 死`,
-    `<span class="ally">Us ${ourScore}</span> : <span class="enemy">${theirScore} Them</span>　·　Alive ${aliveA} v ${aliveE}　·　Round ${roundNo} ${fmtT(Math.max(0, roundT))}　·　Rounds ${ourBomb} : ${theirBomb}　·　You ${kills} K / ${deaths} D`,
-    `<span class="ally">Wir ${ourScore}</span> : <span class="enemy">${theirScore} Die</span>　·　Am Leben ${aliveA} v ${aliveE}　·　Runde ${roundNo} ${fmtT(Math.max(0, roundT))}　·　Runden ${ourBomb} : ${theirBomb}　·　Du ${kills} K / ${deaths} T`);
+    `<span class="ally">我方 ${ourScore}</span> : <span class="enemy">${theirScore} 敌方</span>　·　存活 ${aliveA} v ${aliveE}　·　第 ${roundNo}/${MAX_ROUNDS} 回合 ${fmtT(Math.max(0, roundT))}　·　回合比分 ${ourBomb} : ${theirBomb}（先赢 3）　·　你 ${kills} 杀 ${deaths} 死`,
+    `<span class="ally">Us ${ourScore}</span> : <span class="enemy">${theirScore} Them</span>　·　Alive ${aliveA} v ${aliveE}　·　Round ${roundNo}/${MAX_ROUNDS} ${fmtT(Math.max(0, roundT))}　·　Rounds ${ourBomb} : ${theirBomb} (first to 3)　·　You ${kills} K / ${deaths} D`,
+    `<span class="ally">Wir ${ourScore}</span> : <span class="enemy">${theirScore} Die</span>　·　Am Leben ${aliveA} v ${aliveE}　·　Runde ${roundNo}/${MAX_ROUNDS} ${fmtT(Math.max(0, roundT))}　·　Runden ${ourBomb} : ${theirBomb} (3 gewinnt)　·　Du ${kills} K / ${deaths} T`);
   if (playerDead) {
     deathT -= dt;
 
@@ -5915,7 +6244,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207170341';
+window.__BUILD = '20261207171549';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
