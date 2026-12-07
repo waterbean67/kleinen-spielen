@@ -38,7 +38,7 @@
   #feed .item{background:rgba(0,0,0,.45);padding:4px 10px;border-radius:4px;font-size:13px}
   #feed .item.bad{background:rgba(130,0,0,.55)}
   #feed .w{color:#ffd27a} #feed .hs{color:#ff6b5b;font-weight:700}
-  #feed .ally, #score .ally{color:#7cc4ff;font-weight:700} #feed .enemy, #score .enemy{color:#ff8a7a;font-weight:700}
+  #feed .ally, #score .ally{color:#5fe07f;font-weight:700} #feed .enemy, #score .enemy{color:#ff5a4a;font-weight:700}
   #score{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}
   #safeTip{position:absolute;left:50%;top:34px;transform:translateX(-50%);font-size:12px;color:#9fe0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
   #scopeOv{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%, transparent 0, transparent 41vmin, rgba(0,0,0,.75) 41.6vmin, #000 43vmin)}
@@ -206,8 +206,8 @@
   #overlay .side{border:2px solid color-mix(in srgb,var(--la) 35%,var(--lb));background:color-mix(in srgb,var(--la) 10%,var(--lb));color:var(--lt)}
   #overlay .side small{color:color-mix(in srgb,var(--lt) 65%,var(--lb))}
   #overlay .side:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
-  #overlay .side.t.on{border-color:#ff9a4a;background:linear-gradient(135deg,rgba(255,140,40,.18),var(--lb))}
-  #overlay .side.ct.on{border-color:#3aa0ff;background:linear-gradient(135deg,rgba(60,150,255,.18),var(--lb))}
+  #overlay .side.t.on,#overlay .side.ct.on{border-color:var(--la);color:var(--lt);background:linear-gradient(135deg,color-mix(in srgb,var(--la) 30%,transparent),var(--lb));box-shadow:0 0 12px color-mix(in srgb,var(--la) 50%,transparent)}
+  #overlay .side.t b,#overlay .side.ct b{color:var(--lt)} #overlay .side.on b{color:color-mix(in srgb,var(--la) 55%,var(--lt))}
   #overlay .opts button,#overlay .lang button{color:var(--lt);background:var(--lb);border:1px solid color-mix(in srgb,var(--la) 35%,var(--lb))}
   #overlay .opts button:hover,#overlay .lang button:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
   #overlay .opts button.on,#overlay .lang button.on{border-color:var(--la);color:var(--lt);background:color-mix(in srgb,var(--la) 22%,transparent)}
@@ -3906,13 +3906,13 @@ const BOT_MATS = {
   enemy: {
     shirt: new THREE.MeshStandardMaterial({ color: 0x5b4a44, roughness: 0.9 }),
     pants: new THREE.MeshStandardMaterial({ color: 0x3c3531, roughness: 0.9 }),
-    vest: new THREE.MeshStandardMaterial({ color: 0x9a2a24, roughness: 0.8 }),       // 红色背心 = 敌方
+    vest: new THREE.MeshStandardMaterial({ color: 0xc0281f, roughness: 0.8 }),       // 红色背心 = 敌方
     helmet: new THREE.MeshStandardMaterial({ color: 0x4a3a34, roughness: 0.8 }),
   },
   ally: {
     shirt: new THREE.MeshStandardMaterial({ color: 0x4c5560, roughness: 0.9 }),
     pants: new THREE.MeshStandardMaterial({ color: 0x343a41, roughness: 0.9 }),
-    vest: new THREE.MeshStandardMaterial({ color: 0x2f6fd6, roughness: 0.8 }),       // 蓝色背心 = 队友
+    vest: new THREE.MeshStandardMaterial({ color: 0x2fa84a, roughness: 0.8 }),       // 绿色背心 = 队友
     helmet: new THREE.MeshStandardMaterial({ color: 0x3a4450, roughness: 0.8 }),
   },
 };
@@ -3921,7 +3921,7 @@ const visorMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.
 const allyMarkTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#4fb3ff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4;
+  g.fillStyle = '#3ddc6a'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4;
   g.beginPath(); g.moveTo(10, 14); g.lineTo(54, 14); g.lineTo(32, 50); g.closePath(); g.stroke(); g.fill();
   return new THREE.CanvasTexture(c);
 })();
@@ -4583,7 +4583,7 @@ const shieldVm = new THREE.Group();
   shieldVm.cracks = { clear() { for (const p of panels) p.cracks.clear(); } };
 }
 shieldVm.position.set(0.0, -0.02, 0); shieldVm.visible = false; vmScene.add(shieldVm);
-// 第三人称 / 影子里的盾：举盾时挡在身前；选了盾当大招但没开时背在背上
+// 第三人称 / 影子里的盾：只在开了盾牌大招时出现
 const shieldTp = shieldVm.panels[0].clone();
 shieldTp.remove(shieldTp.children.find(o => o.isGroup));          // 裂纹不用复制
 shieldTp.glass = shieldTp.children.find(o => o.material && o.material.transparent);
@@ -4592,7 +4592,7 @@ shieldTp.visible = false; spine.add(shieldTp);
 let shieldTpPrev = false;
 function shieldTpTick() {
   if (shieldUp !== shieldTpPrev) { shieldTpPrev = shieldUp; setGunVisible(); }
-  const back = !shieldUp && skPick.ult === 'shield';
+  const back = !shieldUp && shieldActive;   // 只有开了盾牌大招才显示：举着在身前，放下了背在背上
   shieldTp.visible = !playerDead && (shieldUp || back);
   if (!shieldTp.visible) return;
   shieldTp.glass.visible = shieldVm.panels[0].glass.visible;
@@ -5142,13 +5142,13 @@ function endRound(usWon, how) {
   if (done) {
     matchOver = true; roundEndT = 8;
     const weWin = ourBomb >= WIN_ROUNDS;
-    bannerEl.innerHTML = `<div style="color:${weWin ? '#7cc4ff' : '#ff8a7a'};font-size:1.25em">${weWin ? T('我方赢下整场比赛！', 'Your team wins the match!', 'Dein Team gewinnt das Match!') : T('敌方赢下整场比赛', 'The enemy wins the match', 'Der Gegner gewinnt das Match')}</div><div style="font-size:22px;font-weight:800;margin-top:6px;color:#fff">${ourBomb} : ${theirBomb}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
+    bannerEl.innerHTML = `<div style="color:${weWin ? '#5fe07f' : '#ff5a4a'};font-size:1.25em">${weWin ? T('我方赢下整场比赛！', 'Your team wins the match!', 'Dein Team gewinnt das Match!') : T('敌方赢下整场比赛', 'The enemy wins the match', 'Der Gegner gewinnt das Match')}</div><div style="font-size:22px;font-weight:800;margin-top:6px;color:#fff">${ourBomb} : ${theirBomb}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
     sTone(weWin ? 520 : 300, weWin ? 1040 : 150, 0.9, 0.35, 'triangle');
     if (weWin) sTone(780, 1170, 0.7, 0.25, 'triangle', 0.25);
     voteStart();   // 真人投票：再来一局 / 回大厅
     return;
   }
-  bannerEl.innerHTML = `<div style="color:${usWon ? '#7cc4ff' : '#ff8a7a'}">${usWon ? T('我方赢下这一回合', 'Your team wins the round', 'Dein Team gewinnt die Runde') : T('敌方赢下这一回合', 'The enemy wins the round', 'Der Gegner gewinnt die Runde')}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how} · ${ourBomb} : ${theirBomb}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
+  bannerEl.innerHTML = `<div style="color:${usWon ? '#5fe07f' : '#ff5a4a'}">${usWon ? T('我方赢下这一回合', 'Your team wins the round', 'Dein Team gewinnt die Runde') : T('敌方赢下这一回合', 'The enemy wins the round', 'Der Gegner gewinnt die Runde')}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how} · ${ourBomb} : ${theirBomb}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
   sTone(usWon ? 520 : 300, usWon ? 780 : 200, 0.5, 0.3, 'triangle');
 }
 function clearSkillWorld() {
@@ -5455,7 +5455,7 @@ function minimapTick(dt) {   // 整张地图固定不动（北边朝上），只
     const [x, y] = toScr(b.pos.x, b.pos.z), watched = playerDead && b === specOwner;
     g.strokeStyle = 'rgba(120,190,255,.95)'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.sin(b.yaw) * r * 2.2, y - Math.cos(b.yaw) * r * 2.2); g.stroke();
-    g.fillStyle = '#4da3ff'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3ddc6a'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     g.strokeStyle = watched ? '#fff' : '#06203a'; g.lineWidth = watched ? 2 : 1; g.stroke();
   }
   for (const b of bots) {   // 你或队友看得到的敌人
@@ -6810,7 +6810,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207212008';
+window.__BUILD = '20261207212158';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
