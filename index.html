@@ -4525,6 +4525,105 @@ let assistLock = false, assistBot = null;
 const ASSIST_LV = [null, [0.09, 0.05, 3, 2, 0, 0.8], [0.14, 0.08, 6, 4, 0.8, 0.65], [0.22, 0.14, 16, 9, 2.5, 0.45]];
 let assistLv = (() => { try { const v = localStorage.getItem('assistLv'); return v == null ? 2 : +v; } catch { return 2; } })();
 window.__getAssist = () => assistLv; window.__setAssist = v => { assistLv = v; try { localStorage.setItem('assistLv', v); } catch {} };
+// ================= 小地图：左上角，以你为中心、跟着你的朝向转 =================
+// 墙 / 掩体 / 包点；蓝点 = 队友（带朝向），红点 = 你或任何队友看得到的敌人（看不到后淡出 2 秒），橙色方块 = 掉在地上 / 装好的炸弹
+const mmEl = document.createElement('canvas');
+mmEl.style.cssText = 'position:absolute;left:12px;top:12px;border-radius:50%;pointer-events:none;box-shadow:0 0 0 2px rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.5)';
+$('hud').appendChild(mmEl);
+const MM_S = 4, MM_X0 = -MAP_W - 2, MM_Z0 = Z0 - 2;   // 底图：每米 4 像素
+const mmSpot = new Map();   // 敌人 → 最后一次被看到的时间
+let mmBase = null, mmT = 0, mmSeeT = 0, mmSize = 0;
+function mmBuild() {
+  const c = document.createElement('canvas');
+  c.width = (MAP_W * 2 + 4) * MM_S; c.height = (Z1 - Z0 + 4) * MM_S;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(28,32,38,.88)'; g.fillRect(0, 0, c.width, c.height);
+  for (const i of [0, 1]) {   // 包点
+    const p = SITES[i], x = (p.x - MM_X0) * MM_S, y = (p.z - MM_Z0) * MM_S;
+    g.fillStyle = 'rgba(255,170,40,.22)'; g.beginPath(); g.arc(x, y, (SITE_R + 1) * MM_S, 0, Math.PI * 2); g.fill();
+  }
+  for (const k of colliders) {
+    const h = k.maxY - k.minY;
+    if (k.maxY < 0.4 || k.minY > 2.5 || h < 0.3) continue;   // 地板、高处的东西不画
+    g.save();
+    g.translate((k.cx - MM_X0) * MM_S, (k.cz - MM_Z0) * MM_S);
+    g.rotate(-Math.atan2(k.s, k.c));
+    g.fillStyle = k.maxY > 1.7 ? '#9aa3ae' : '#646c76';   // 高墙亮一点，矮掩体暗一点
+    g.fillRect(-k.hw * MM_S, -k.hd * MM_S, k.hw * 2 * MM_S, k.hd * 2 * MM_S);
+    g.restore();
+  }
+  g.font = `bold ${7 * MM_S}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const i of [0, 1]) { const p = SITES[i]; g.fillStyle = 'rgba(255,190,70,.9)'; g.fillText(siteName(i), (p.x - MM_X0) * MM_S, (p.z - MM_Z0) * MM_S); }
+  return c;
+}
+function mmSee() {   // 你和队友能看到哪些敌人
+  const views = [];
+  if (!playerDead) {
+    camera.updateMatrixWorld();
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.05;
+    views.push({ eye: camera.position.clone(), f: new V3(0, 0, -1).applyQuaternion(camera.quaternion), half });
+  }
+  for (const b of bots) if (b.side === 'ally' && b.alive) views.push({ eye: botEye(b), f: new V3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), half: 1.2 });
+  for (const b of bots) {
+    if (b.side !== 'enemy' || !b.alive) continue;
+    const tp = new V3(b.pos.x, b.pos.y + 1.25, b.pos.z);
+    for (const v of views) {
+      const to = tp.clone().sub(v.eye), d = to.length();
+      if (d > 80 || v.f.angleTo(to) > v.half) continue;
+      losRay.set(v.eye, to.normalize()); losRay.far = d - 0.3;
+      if (losRay.intersectObjects(shootables, false).length || smokeBlocks(v.eye, tp)) continue;
+      mmSpot.set(b, gameTime); break;
+    }
+  }
+}
+function minimapTick(dt) {
+  mmT += dt; mmSeeT -= dt;
+  if (mmSeeT <= 0) { mmSeeT = 0.2; mmSee(); }
+  if (mmT < 1 / 30) return; mmT = 0;   // 每秒画 30 次就够
+  if (!mmBase) mmBase = mmBuild();
+  const D = window.__touch ? 118 : 160, dpr = Math.min(2, devicePixelRatio || 1);
+  if (mmSize !== D * dpr) { mmSize = D * dpr; mmEl.width = mmEl.height = mmSize; mmEl.style.width = mmEl.style.height = D + 'px'; }
+  const g = mmEl.getContext('2d'), R = D / 2, k = R / 32;   // 半径 32 米
+  const me = playerDead && specOwner ? specOwner.pos : pos, myYaw = playerDead && specOwner ? specYaw : yaw;
+  const cs = Math.cos(myYaw), sn = Math.sin(myYaw);
+  const toScr = (x, z) => { const dx = x - me.x, dz = z - me.z; return [(dx * cs - dz * sn) * k, (dx * sn + dz * cs) * k]; };
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, D, D);
+  g.save(); g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(14,16,20,.9)'; g.fillRect(0, 0, D, D);
+  g.save(); g.translate(R, R); g.rotate(myYaw); g.scale(k / MM_S, k / MM_S);
+  g.drawImage(mmBase, -(me.x - MM_X0) * MM_S, -(me.z - MM_Z0) * MM_S);
+  g.restore();
+  g.translate(R, R);
+  const edge = (p, m) => { const l = Math.hypot(p[0], p[1]), mx = R - m; return l > mx ? [p[0] * mx / l, p[1] * mx / l] : p; };
+  if (bomb.state === 'dropped' || bomb.state === 'planted') {   // 炸弹
+    if (bomb.state !== 'planted' || (gameTime * 3 % 1) < 0.6) {
+      const [x, y] = edge(toScr(bomb.pos.x, bomb.pos.z), 5);
+      g.fillStyle = '#ff9a1f'; g.fillRect(x - 4, y - 4, 8, 8); g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(x - 4, y - 4, 8, 8);
+    }
+  }
+  for (const b of bots) {   // 队友
+    if (b.side !== 'ally' || !b.alive || b === (playerDead ? specOwner : null)) continue;
+    const [x, y] = edge(toScr(b.pos.x, b.pos.z), 5), a = b.yaw - myYaw;
+    g.strokeStyle = 'rgba(120,190,255,.9)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.sin(a) * 8, y - Math.cos(a) * 8); g.stroke();
+    g.fillStyle = '#4da3ff'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#06203a'; g.lineWidth = 1; g.stroke();
+  }
+  for (const b of bots) {   // 看得到的敌人
+    if (b.side !== 'enemy' || !b.alive) { mmSpot.delete(b); continue; }
+    const t = mmSpot.get(b); if (t == null) continue;
+    const age = gameTime - t; if (age > 2.2) continue;
+    const [x, y] = edge(toScr(b.pos.x, b.pos.z), 5);
+    g.globalAlpha = age < 0.3 ? 1 : Math.max(0.15, 1 - (age - 0.3) / 1.9);
+    g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#3a0000'; g.lineWidth = 1; g.stroke();
+    g.globalAlpha = 1;
+  }
+  // 自己：中间的箭头
+  g.fillStyle = playerDead && specOwner ? '#4da3ff' : '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(0, 2.5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke();
+  g.restore();
+}
 function aimAssist(dt) {
   assistLock = false;
   const AL = ASSIST_LV[assistLv];
@@ -5577,6 +5676,7 @@ function update(dt) {
   updateRound(dt);
   netTick(dt);
   if (playerDead) { spectateCam(); vmRoot.visible = !!specOwner && !thirdPerson; } else if (specOwner) specRelease();
+  minimapTick(dt);
 
   // HUD
   const leanTxt = lean < -0.3 ? T(' · 左探', ' · Lean L') : lean > 0.3 ? T(' · 右探', ' · Lean R') : '';
@@ -5817,7 +5917,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207164534';
+window.__BUILD = '20261207165821';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
