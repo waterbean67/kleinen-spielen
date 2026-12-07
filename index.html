@@ -1178,7 +1178,7 @@ const BIND_ACTS = [
   ['KeyZ', '趴下', 'Prone', 'Hinlegen'], ['KeyQ', '左探头', 'Lean left', 'Links lehnen'], ['KeyE', '右探头', 'Lean right', 'Rechts lehnen'], ['KeyR', '换弹', 'Reload', 'Nachladen'],
   ['KeyF', '捡枪', 'Pick up', 'Aufheben'], ['KeyH', '丢枪', 'Drop gun', 'Waffe ablegen'], ['Digit1', 'M7', 'M7', 'M7'], ['Digit2', 'AWP', 'AWP', 'AWP'],
   ['Digit3', '刀', 'Knife', 'Messer'], ['Digit4', '炸弹', 'Bomb', 'Bombe'], ['KeyX', '大招', 'Ultimate', 'Ultimate'], ['KeyV', '技能', 'Skill', 'Fähigkeit'],
-  ['KeyG', '道具', 'Item', 'Gegenstand'], ['KeyB', '麦克风', 'Mic', 'Mikro'], ['KeyT', '观战时接管人机', 'Take over bot (spectating)', 'Bot übernehmen (Zuschauen)'], ['KeyN', '标点（快按两下 = 敌人）', 'Ping (double-tap = enemy)', 'Markieren (doppelt = Feind)'], ['Enter', '聊天', 'Chat', 'Chat']];
+  ['KeyG', '道具', 'Item', 'Gegenstand'], ['KeyB', '麦克风', 'Mic', 'Mikro'], ['KeyT', '观战时接管人机', 'Take over bot (spectating)', 'Bot übernehmen (Zuschauen)'], ['KeyY', '检视', 'Inspect', 'Inspizieren'], ['KeyN', '标点（快按两下 = 敌人）', 'Ping (double-tap = enemy)', 'Markieren (doppelt = Feind)'], ['Enter', '聊天', 'Chat', 'Chat']];
 const BIND_DEFS = new Set(BIND_ACTS.map(a => a[0]));
 let binds = (() => { try { return JSON.parse(localStorage.getItem('binds') || '{}') || {}; } catch { return {}; } })();
 let bindMap = {}, bindWait = null;
@@ -3365,6 +3365,7 @@ addEventListener('mousedown', e => {
   }
   if (e.button === 2) aimHeld = true;
 });
+addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && locked && document.activeElement?.tagName !== 'INPUT') inspect(); });   // Y 键 / 手机「检视」按钮
 addEventListener('mouseup', e => { if (e.button === 0) fireHeld = false; if (e.button === 2) aimHeld = false; if (e.button === 3 || e.button === 4) e.preventDefault(); });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
@@ -4188,6 +4189,18 @@ const skillBarEl = document.createElement('div'); skillBarEl.id = 'skillBar';
 skillBarEl.innerHTML = '<div class="sk" id="skU"></div><div class="sk" id="skS"></div><div class="sk" id="skI"></div>';
 $('hud').appendChild(skillBarEl);
 const skUEl = $('skU'), skSEl = $('skS'), skIEl = $('skI');
+if (window.__touch) {   // 手机：直接点下面这排技能来用（按住 = 按住键，松手 = 松开键），不再另外放按钮
+  const tcss = document.createElement('style');
+  tcss.textContent = '#skillBar{pointer-events:auto;bottom:14px;gap:10px}#skillBar .sk{padding:10px 14px;font-size:14px;border-radius:10px}#skillBar .k{display:none}#skillBar .sk.press{background:rgba(80,255,160,.38)}';
+  document.head.appendChild(tcss);
+  ($('tc') || $('hud')).appendChild(skillBarEl);   // 放进触屏操作层，盖在「滑动转视角」区域上面才点得到
+  for (const [el, code] of [[skUEl, 'KeyX'], [skSEl, 'KeyV'], [skIEl, 'KeyG']]) {
+    const k = down => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code, bubbles: true }));
+    el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); el.classList.add('press'); k(true); }, { passive: false });
+    const up = e => { e.preventDefault(); e.stopPropagation(); el.classList.remove('press'); k(false); };
+    el.addEventListener('touchend', up, { passive: false }); el.addEventListener('touchcancel', up, { passive: false });
+  }
+}
 const ovEl = document.createElement('div'); ovEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 10px rgba(255,120,20,.55);opacity:0;transition:opacity .3s';
 const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0';
 $('hud').appendChild(ovEl); $('hud').appendChild(flashEl);
@@ -6211,11 +6224,12 @@ loop();
   btn(L('刀', 'KNIFE'), 148, 250, ...key('Digit3'), 46);
   btn(L('捡', 'PICK'), 204, 250, ...key('KeyF'), 46);
   btn(L('包', 'BOMB'), 260, 250, ...key('Digit4'), 46);
-  btn(L('大招', 'ULT'), 36, 306, ...key('KeyX'), 50);
-  btn(L('技能', 'SKILL'), 96, 306, ...key('KeyV'), 50);
-  btn(L('道具', 'ITEM'), 156, 306, ...key('KeyG'), 50);
+  btn(L('大招', 'ULT'), 36, 306, ...key('KeyX'), 50).style.display = 'none';   // 手机上改成点下面的技能栏，这三个按钮藏起来
+  btn(L('技能', 'SKILL'), 96, 306, ...key('KeyV'), 50).style.display = 'none';
+  btn(L('道具', 'ITEM'), 156, 306, ...key('KeyG'), 50).style.display = 'none';
   btn(L('麦', 'MIC'), 216, 306, ...key('KeyB'), 50);
   btn(L('标点', 'PING'), 276, 306, ...key('KeyN'), 50);   // 点一下蓝点，快点两下红点
+  btn(L('检视', 'LOOK'), 200, 150, ...key('KeyY'), 46);   // 拿出来转着看手里的枪 / 刀
   const pause = btn(L('暂停', 'PAUSE'), 20, 0, () => K('Escape', true), () => K('Escape', false), 50);
   pause.style.bottom = ''; pause.style.top = '16px';
   const takeBtn = btn(L('接管', 'TAKE'), 92, 16, ...key('KeyT'), 50);   // 观战时接管人机
@@ -6224,7 +6238,7 @@ loop();
   tc.querySelectorAll('.b').forEach(b => { if (b.textContent.length > 4) b.style.fontSize = '11px'; });
   // ---- 按钮位置和大小：设置里拖动 / 加减，存在本机 ----
   const allB = [...tc.querySelectorAll('.b')], joyEl = tc.querySelector('#joy');
-  const BIDS = ['fire', 'aim', 'jump', 'duck', 'reload', 'g1', 'g2', 'knife', 'pick', 'bomb', 'ult', 'skill', 'item', 'mic', 'ping', 'pause', 'take'];
+  const BIDS = ['fire', 'aim', 'jump', 'duck', 'reload', 'g1', 'g2', 'knife', 'pick', 'bomb', 'ult', 'skill', 'item', 'mic', 'ping', 'look', 'pause', 'take'];
   allB.forEach((b, i) => { b.dataset.id = BIDS[i]; b.dataset.def = b.style.cssText; });
   let lay = (() => { try { return JSON.parse(localStorage.getItem('btnLayout') || '{}') || {}; } catch { return {}; } })();
   const saveLay = () => { try { localStorage.setItem('btnLayout', JSON.stringify(lay)); } catch {} };
@@ -6323,7 +6337,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207191035';
+window.__BUILD = '20261207191323';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
