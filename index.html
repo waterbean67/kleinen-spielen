@@ -2087,36 +2087,67 @@ function skinClear() {
   for (const m of BODY_PARTS) if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; }
   skinOn = false;
 }
+// 方块人物：腿和手臂都是一整根直的方块，绕胯 / 肩膀转（不弯膝盖、不弯肘）
+const mcRig = { armR: null, armL: null, legR: null, legL: null };
+const MC_SH = 0.34, MC_AX = 0.345;   // 肩膀转轴在上半身坐标里的位置
 function skinBuild(img) {
   skinClear();
-  const H = img.height >= 64 ? 64 : 32;
+  const H = img.height >= 64 ? 64 : 32, N = H === 64;
   const tex = new THREE.Texture(img); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
   mcMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5 });
   mcOverMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide });
-  const add = (parent, m, x, y, z, layer) => { m.position.set(x, y, z); if (layer) m.layers.set(BODY_LAYER); parent.add(m); skinBoxes.push(m); return m; };
-  // 头 + 帽子层（头第一人称不显示）
-  add(spine, mcBox(0.26, 0.26, 0.26, 0, 0, 8, 8, 8, H, mcMat), 0, 0.64, 0, true);
-  add(spine, mcBox(0.285, 0.285, 0.285, 32, 0, 8, 8, 8, H, mcOverMat), 0, 0.64, 0, true);
-  // 身体
-  add(spine, mcBox(0.42, 0.52, 0.24, 16, 16, 8, 12, 4, H, mcMat), 0, 0.25, 0);
-  if (H === 64) add(spine, mcBox(0.44, 0.54, 0.26, 16, 32, 8, 12, 4, H, mcOverMat), 0, 0.25, 0);
-  // 腿：大腿取上半截，小腿取下半截；旧版 64×32 左腿用右腿的图
-  for (const [leg, L] of [[legR, false], [legL, true]]) {
-    const [u, v] = L && H === 64 ? [16, 48] : [0, 16];
-    add(leg.hip, mcBox(0.15, 0.52, 0.15, u, v, 4, 12, 4, H, mcMat, 0, 0.5), 0, -0.2, 0);
-    add(leg.knee, mcBox(0.15, 0.46, 0.15, u, v, 4, 12, 4, H, mcMat, 0.5, 1), 0, -0.23, 0);
-  }
-  // 手臂：每一节胶囊外面套一节方块（胶囊的 y 轴从肩膀指向手，所以方块倒过来放）
-  for (const m of BODY_PARTS) {
-    const a = m.userData.skArm; if (!a) continue;
-    const [u, v] = a[0] === 'L' && H === 64 ? [32, 48] : [40, 16];
-    const bx = mcBox(a[1] ? 0.1 : 0.11, a[2], a[1] ? 0.1 : 0.11, u, v, 4, 12, 4, H, mcMat, a[1] ? 0.5 : 0, a[1] ? 0.5 + 0.5 : 0.5);
-    bx.rotation.z = Math.PI; bx.layers.set(BODY_LAYER); m.add(bx); skinBoxes.push(bx);
-  }
-  // 原来的身体零件藏起来（手套留着）
-  for (const m of BODY_PARTS) if (m.material !== gloveMat && !m.userData.mat0) { m.userData.mat0 = m.material; m.material = SKIN_HIDE; }
+  const add = (parent, m, x, y, z, layer) => { m.position.set(x, y, z); if (layer) m.traverse(o => o.layers.set(BODY_LAYER)); parent.add(m); skinBoxes.push(m); return m; };
+  // 头 + 帽子层（第一人称不显示）
+  add(spine, mcBox(0.42, 0.42, 0.42, 0, 0, 8, 8, 8, H, mcMat), 0, 0.63, 0, true);
+  add(spine, mcBox(0.45, 0.45, 0.45, 32, 0, 8, 8, 8, H, mcOverMat), 0, 0.63, 0, true);
+  // 身体：从胯（0.69）到肩（1.38）
+  add(spine, mcBox(0.46, 0.69, 0.23, 16, 16, 8, 12, 4, H, mcMat), 0, 0.055, 0);
+  if (N) add(spine, mcBox(0.48, 0.71, 0.25, 16, 32, 8, 12, 4, H, mcOverMat), 0, 0.055, 0);
+  // 腿：转轴在胯部，方块往下挂
+  const limb = (parent, x, y, base, over, layer) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); skinBoxes.push(g);
+    g.add(mcBox(0.23, 0.69, 0.23, base[0], base[1], 4, 12, 4, H, mcMat));
+    if (over) g.add(mcBox(0.25, 0.71, 0.25, over[0], over[1], 4, 12, 4, H, mcOverMat));
+    g.children.forEach(m => { m.position.y = layer ? -0.285 : -0.345; });
+    if (layer) g.traverse(o => o.layers.set(BODY_LAYER));
+    return g;
+  };
+  mcRig.legR = limb(hipsG, 0.115, 0.69, [0, 16], N && [0, 32]);
+  mcRig.legL = limb(hipsG, -0.115, 0.69, N ? [16, 48] : [0, 16], N && [0, 48]);
+  // 手臂：转轴在肩膀（第一人称只投影子）
+  mcRig.armR = limb(spine, MC_AX, MC_SH, [40, 16], N && [40, 32], true);
+  mcRig.armL = limb(spine, -MC_AX, MC_SH, N ? [32, 48] : [40, 16], N && [48, 48], true);
+  // 原来的身体零件全部藏起来
+  for (const m of BODY_PARTS) if (!m.userData.mat0) { m.userData.mat0 = m.material; m.material = SKIN_HIDE; }
   skinOn = true;
+}
+// 每帧摆姿势：走路时腿前后摆、手臂反着摆；拿着东西时手臂伸直指向手该在的位置
+const mcDown = new V3(0, -1, 0), mcTmp = new V3(), mcQ = new THREE.Quaternion();
+function mcAim(arm, target) {
+  mcTmp.copy(target).sub(arm.position).normalize();
+  arm.quaternion.setFromUnitVectors(mcDown, mcTmp);
+}
+function mcTick(dt, hs) {
+  if (!skinOn) return;
+  const proneK = clamp01((STANCES.crouch.eye - eyeH) / (STANCES.crouch.eye - STANCES.prone.eye)) * (1 - slideK);
+  const crouchK = clamp01((STANCES.stand.eye - eyeH) / (STANCES.stand.eye - STANCES.crouch.eye)) * (1 - proneK);
+  const amp = (onGround ? Math.min(hs / RUN, 1) : 0) * (1 - proneK * 0.7);
+  const sw = Math.sin(bobPhase) * 0.9 * amp;
+  const kneel = crouchK * 1.1 + slideK * 1.2;     // 蹲下 / 滑铲：腿往前伸，免得插进地里
+  mcRig.legR.rotation.set(-sw - kneel, 0, 0);
+  mcRig.legL.rotation.set(sw - kneel * (1 - slideK * 0.6), 0, 0);
+  const hang = (arm, s) => arm.rotation.set(s, 0, 0);
+  if (shieldUp) {
+    mcAim(mcRig.armR, new V3(0.17, 0.3, -0.44)); mcAim(mcRig.armL, new V3(-0.17, 0.3, -0.44));
+  } else if (cur === 'knife') {
+    mcAim(mcRig.armR, tpkT); hang(mcRig.armL, sw * 0.8);
+    mcTmp.copy(tpkT).sub(mcRig.armR.position).normalize();
+    worldKnifeRoot.position.copy(mcRig.armR.position).addScaledVector(mcTmp, 0.62);
+  } else if (cur === 'gun' && hasGun) {
+    mcAim(mcRig.armR, GUN_AT.clone().add(new V3(0.005, -0.07, 0.08)));
+    mcAim(mcRig.armL, GUN_AT.clone().add(new V3(0, -0.02, -0.2)));
+  } else { hang(mcRig.armR, sw * 0.8); hang(mcRig.armL, -sw * 0.8); }
 }
 function skinLoad(url, done) {
   const img = new Image();
@@ -6452,7 +6483,7 @@ function update(dt) {
   const rightV = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
   camera.position.set(pos.x, pos.y + eyeH + bobY + stepSmooth, pos.z).addScaledVector(rightV, lean * LEAN_DIST);
   camera.rotation.set(pitch + recoilP, yaw + recoilY, -lean * LEAN_ROLL + 0.07 * slideK);   // 滑铲时镜头微微倾斜
-  updateBody(dt, hs); tpKnifeTick(); shieldTpTick();
+  updateBody(dt, hs); tpKnifeTick(); shieldTpTick(); mcTick(dt, hs);
   if (thirdPerson) placeThirdPersonCamera();
   updateWeapon(dt, hs);
   updateBots(dt);
@@ -6717,7 +6748,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207210440';
+window.__BUILD = '20261207211117';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
