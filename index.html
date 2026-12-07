@@ -298,14 +298,14 @@
       <section data-pane="settings">
         <h2 data-en="Settings" data-de="Einstellungen">设置</h2>
         <div class="lbl" data-en="Display" data-de="Anzeige">画面</div>
-        <div class="opts"><button id="optBlur"></button><button id="optShader"></button><button id="optDetail"></button><button id="optFull"></button><button id="optAuto"></button></div>
+        <div class="opts"><button id="optBlur"></button><button id="optShader"></button><button id="optDetail"></button><button id="optFull"></button><button id="optAuto"></button><button id="optAssist"></button></div>
         <div class="lbl" style="margin-top:14px"><span data-en="Field of view" data-de="Sichtfeld">视野（FOV）</span> <b id="fovVal"></b></div>
         <input type="range" id="optFov" min="60" max="120" step="1" style="width:280px;accent-color:#ffb400">
         <div class="hint" data-en="Overload adds +10 automatically while it is active" data-de="Überladung gibt automatisch +10, solange sie aktiv ist">开超载时自动 +10</div>
         <div id="touchOpts">
           <div class="lbl" style="margin-top:14px"><span data-en="Swipe sensitivity" data-de="Wisch-Empfindlichkeit">滑屏灵敏度</span> <b id="tsVal"></b></div>
           <input type="range" id="optTouchSens" min="0.3" max="5" step="0.1" style="width:280px;accent-color:#ffb400">
-          <div class="opts" style="margin-top:8px"><button id="optAssist"></button><button id="optGyro"></button><button id="optInvY"></button><button id="optInvX"></button></div>
+          <div class="opts" style="margin-top:8px"><button id="optGyro"></button><button id="optInvY"></button><button id="optInvX"></button></div>
           <div class="lbl" style="margin-top:10px"><span data-en="Gyro sensitivity" data-de="Gyro-Empfindlichkeit">体感灵敏度</span> <b id="gsVal"></b></div>
           <input type="range" id="optGyroSens" min="0.2" max="4" step="0.1" style="width:280px;accent-color:#ffb400">
         </div>
@@ -1316,14 +1316,14 @@ function updateOpts() {
     $('optGyroSens').value = tc.gyroSens; $('gsVal').textContent = (+tc.gyroSens).toFixed(1);
     $('optGyro').textContent = T('体感瞄准（转手机转视角）：', 'Gyro aiming: ', 'Gyro-Zielen: ') + (tc.gyro ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
     $('optGyro').classList.toggle('on', tc.gyro > 0);
-    const al = window.__getAssist?.() ?? 2;
-    $('optAssist').textContent = T('辅助瞄准：', 'Aim assist: ', 'Zielhilfe: ') + [T('关', 'OFF', 'AUS'), T('弱', 'WEAK', 'SCHWACH'), T('中', 'MEDIUM', 'MITTEL'), T('强', 'STRONG', 'STARK')][al];
-    $('optAssist').classList.toggle('on', al > 0);
     $('optInvY').textContent = T('体感上下反转：', 'Gyro invert up/down: ', 'Gyro hoch/runter umkehren: ') + (tc.invY ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
     $('optInvY').classList.toggle('on', !!tc.invY);
     $('optInvX').textContent = T('体感左右反转：', 'Gyro invert left/right: ', 'Gyro links/rechts umkehren: ') + (tc.invX ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
     $('optInvX').classList.toggle('on', !!tc.invX);
   }
+  const al = window.__getAssist?.() ?? 2;   // 辅助瞄准：电脑和手机都有
+  $('optAssist').textContent = T('辅助瞄准：', 'Aim assist: ', 'Zielhilfe: ') + [T('关', 'OFF', 'AUS'), T('弱', 'WEAK', 'SCHWACH'), T('中', 'MEDIUM', 'MITTEL'), T('强', 'STRONG', 'STARK')][al];
+  $('optAssist').classList.toggle('on', al > 0);
   renderBinds();
   const bv = window.__BUILD || '';   // 网站版才有：yyyyMMddHHmmss（UTC）
   $('verTag').textContent = T('版本：', 'Version: ', 'Version: ') + (bv ? new Date(Date.UTC(+bv.slice(0, 4), +bv.slice(4, 6) - 1, +bv.slice(6, 8), +bv.slice(8, 10), +bv.slice(10, 12))).toLocaleString() : T('本地', 'local', 'lokal'));
@@ -1331,12 +1331,12 @@ function updateOpts() {
 if (window.__tcfg) {
   const tc = window.__tcfg;
   $('optTouchSens').addEventListener('input', e => { tc.sens = +e.target.value; window.__tcfgSave(); $('tsVal').textContent = tc.sens.toFixed(1); });
-  $('optAssist').addEventListener('click', e => { e.stopPropagation(); window.__setAssist(((window.__getAssist?.() ?? 2) + 1) % 4); updateOpts(); });
   $('optInvY').addEventListener('click', e => { e.stopPropagation(); tc.invY = !tc.invY; window.__tcfgSave(); updateOpts(); });
   $('optInvX').addEventListener('click', e => { e.stopPropagation(); tc.invX = !tc.invX; window.__tcfgSave(); updateOpts(); });
   $('optGyroSens').addEventListener('input', e => { tc.gyroSens = +e.target.value; window.__tcfgSave(); $('gsVal').textContent = tc.gyroSens.toFixed(1); });
   $('optGyro').addEventListener('click', e => { e.stopPropagation(); tc.gyro = tc.gyro ? 0 : 2; if (tc.gyro) window.__gyroAsk(); window.__tcfgSave(); updateOpts(); });
 }
+$('optAssist').addEventListener('click', e => { e.stopPropagation(); window.__setAssist(((window.__getAssist?.() ?? 2) + 1) % 4); updateOpts(); });
 window.__isAds = () => aimHeld;
 $('kbReset').addEventListener('click', e => { e.stopPropagation(); binds = {}; bindWait = null; rebuildBinds(); renderBinds(); });
 $('optLayout').addEventListener('click', e => { e.stopPropagation(); window.__editLayout?.(); });
@@ -2848,7 +2848,7 @@ function fire() {
   addTracer(muzzleWorld(), end);
   // 后坐力：枪口上跳 + 左右随机，连射越久跳得越高
   heat = Math.min(heat + 1, 12);
-  const mobK = window.__touch && assistLock ? (ASSIST_LV[assistLv]?.[5] ?? 1) : 1;   // 手机上自瞄锁住敌人时，后坐力减到四成五
+  const mobK = assistLock ? (ASSIST_LV[assistLv]?.[5] ?? 1) : 1;   // 手机上自瞄锁住敌人时，后坐力减到四成五
   const climb = G.recoil * (0.75 + Math.random() * 0.5) * (1 + heat * 0.04) * (1 - adsT * 0.35) * mobK;
   if (gunId === 'awp') {   // 狙击：一枪跳起来再自己落回
     recoilP = Math.min(0.3, recoilP + climb);
@@ -3462,16 +3462,17 @@ function candidates(b) {
 // ---- 开枪：点射，命中率看距离、目标在不在跑、蹲没蹲、它瞄了多久 ----
 function botShoot(b, now, t) {
   if (now < b.nextShot) return;
-  if (b.burst <= 0) { b.burst = 2 + Math.floor(Math.random() * 3); b.nextShot = now + 0.5 + Math.random() * 0.6; return; }
+  const E = b.side === 'enemy';   // 敌人加强过：点射更长、停顿更短、更准、伤害更高
+  if (b.burst <= 0) { b.burst = (E ? 3 : 2) + Math.floor(Math.random() * 3); b.nextShot = now + (E ? 0.3 + Math.random() * 0.4 : 0.5 + Math.random() * 0.6); return; }
   b.burst--; b.nextShot = now + 0.1;
   const aim = targetPoint(t), dist = botEye(b).distanceTo(aim);
-  let p = 0.45 - dist * 0.007;   // 削弱过：命中率更低
+  let p = (E ? 0.6 : 0.45) - dist * (E ? 0.006 : 0.007);
   const tSpeed = t.player ? Math.hypot(vel.x, vel.z) : t.speedNow;
   if (tSpeed > 3) p *= 0.6;
   if (t.player && stance === 'crouch') p *= 0.85;
   if (t.player && stance === 'prone') p *= 0.7;
-  p *= Math.min(1, 0.15 + b.settle * 0.35);   // 刚开始打的几枪更不准
-  const hit = Math.random() < Math.max(0.03, Math.min(0.55, p));
+  p *= Math.min(1, E ? 0.3 + b.settle * 0.6 : 0.15 + b.settle * 0.35);   // 刚开始打的几枪更不准
+  const hit = Math.random() < Math.max(0.03, Math.min(E ? 0.7 : 0.55, p));
   const from = b.gun.muzzle.getWorldPosition(new V3());
   const to = hit ? aim.clone() : aim.clone().add(new V3((Math.random() - 0.5) * 1.6, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 1.6));
   addTracer(from, to); b.shots = (b.shots || 0) + 1;
@@ -3479,7 +3480,7 @@ function botShoot(b, now, t) {
   const hear = from.distanceTo(pos), vol = (b.side === 'ally' ? 0.25 : 0.85) * Math.max(0.05, 1 - hear / 90);   // 队友枪声压低，免得盖住自己的
   soundAt(from, () => { sNoise(0.2, 'lowpass', 3200, 400, vol); sTone(130, 50, 0.14, vol * 0.8); });
   if (!hit) return;
-  const dmg = Math.round(11 + Math.random() * 7 - dist * 0.05);
+  const dmg = Math.round((11 + Math.random() * 7 - dist * 0.05) * (E ? 1.2 : 1));
   if (t.player) damagePlayer(dmg, b);
   else botHurt(t, dmg, b);
 }
@@ -4527,7 +4528,7 @@ window.__getAssist = () => assistLv; window.__setAssist = v => { assistLv = v; t
 function aimAssist(dt) {
   assistLock = false;
   const AL = ASSIST_LV[assistLv];
-  if (!window.__touch || playerDead || !locked || !AL) { assistBot = null; return; }
+  if (playerDead || !locked || !AL) { assistBot = null; return; }   // 电脑和手机都有
   camera.updateMatrixWorld();
   const eye = camera.position, f = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
   const firing = fireHeld || aimHeld;
@@ -4603,7 +4604,7 @@ function updateBots(dt) {
         if (d < bd && canSee(b, tp)) { bd = d; best = t; }
       }
       if (best) {
-        if (b.target !== best || b.state !== 'combat') { b.react = (0.9 + bd * 0.02 + Math.random() * 0.5) * (b.side === 'ally' ? 0.7 : 1); b.settle = 0; }   // 队友反应快一点   // 发现你后要反应一会儿，越远越慢
+        if (b.target !== best || b.state !== 'combat') { b.react = b.side === 'ally' ? (0.9 + bd * 0.02 + Math.random() * 0.5) * 0.7 : 0.6 + bd * 0.015 + Math.random() * 0.35; b.settle = 0; }   // 队友反应快一点   // 发现你后要反应一会儿，越远越慢
         b.target = best; b.sees = true; b.state = 'combat';
         b.lastSeen.copy(targetPos(best)); b.lastSeenT = now;
       } else {
@@ -5816,7 +5817,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207164343';
+window.__BUILD = '20261207164534';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
