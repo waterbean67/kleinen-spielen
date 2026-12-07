@@ -187,6 +187,46 @@
   #skillBar .sk.on{border-color:#ffb347;opacity:1;background:rgba(80,40,0,.5)}
   #skillBar .k{color:#ffd27a;font-weight:700;margin-right:5px}
   #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;background:#111;font-size:16px}
+  /* ===== 大厅新配色：白色背景 + #00ffff 青色 ===== */
+  :root{--lb:#ffffff;--la:#00ffff;--lt:#0b3a44}
+  #overlay{background:var(--lb) repeating-linear-gradient(45deg,color-mix(in srgb,var(--la) 07%,transparent) 0 2px,transparent 2px 16px);color:var(--lt)}
+  #overlay .topbar{border-bottom:2px solid var(--la);background:linear-gradient(90deg,color-mix(in srgb,var(--la) 22%,transparent),transparent 55%)}
+  #overlay .logo b{color:var(--lt)} #overlay .logo span{color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay .pcard{color:color-mix(in srgb,var(--lt) 65%,var(--lb))} #overlay #lobbyName{color:var(--lt)} #overlay #lobbyStats{color:color-mix(in srgb,var(--lt) 65%,var(--lb))}
+  #overlay .tabs{border-right:2px solid color-mix(in srgb,var(--la) 35%,transparent);background:color-mix(in srgb,var(--la) 04%,transparent)}
+  #overlay .tabs button{color:color-mix(in srgb,var(--lt) 65%,var(--lb))} #overlay .tabs button i{color:color-mix(in srgb,var(--lt) 65%,var(--lb))}
+  #overlay .tabs button:hover{color:var(--lt);background:color-mix(in srgb,var(--la) 10%,transparent)}
+  #overlay .tabs button.on{color:var(--lt);border-left-color:var(--la);background:linear-gradient(90deg,color-mix(in srgb,var(--la) 35%,transparent),transparent)}
+  #overlay .tabs button.on i{color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay .pane h2{color:var(--lt);border-left-color:var(--la)}
+  #overlay .pane .lbl{color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay .mode,#overlay .hint,#overlay .startbar .sel{color:color-mix(in srgb,var(--lt) 65%,var(--lb))}
+  #overlay .side{border:2px solid color-mix(in srgb,var(--la) 35%,var(--lb));background:color-mix(in srgb,var(--la) 10%,var(--lb));color:var(--lt)}
+  #overlay .side small{color:color-mix(in srgb,var(--lt) 65%,var(--lb))}
+  #overlay .side:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
+  #overlay .side.t.on{border-color:#ff9a4a;background:linear-gradient(135deg,rgba(255,140,40,.18),var(--lb))}
+  #overlay .side.ct.on{border-color:#3aa0ff;background:linear-gradient(135deg,rgba(60,150,255,.18),var(--lb))}
+  #overlay .opts button,#overlay .lang button{color:var(--lt);background:var(--lb);border:1px solid color-mix(in srgb,var(--la) 35%,var(--lb))}
+  #overlay .opts button:hover,#overlay .lang button:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
+  #overlay .opts button.on,#overlay .lang button.on{border-color:var(--la);color:var(--lt);background:color-mix(in srgb,var(--la) 22%,transparent)}
+  #overlay #bigStart{color:var(--lt);background:linear-gradient(180deg,color-mix(in srgb,var(--la) 50%,var(--lb)),var(--la));box-shadow:0 0 18px color-mix(in srgb,var(--la) 60%,transparent)}
+  #overlay input[type=range]{accent-color:color-mix(in srgb,var(--la) 70%,var(--lt)) !important}
+  #overlay input[type=text],#overlay input:not([type]){background:var(--lb);color:var(--lt);border:1px solid color-mix(in srgb,var(--la) 35%,var(--lb))}
+  #overlay .box{background:var(--lb);border-color:color-mix(in srgb,var(--la) 35%,var(--lb));color:var(--lt)}
+  #overlay #loadP1 button,#overlay #keyBinds button,#overlay #skinList button,#overlay #gunSkinList button,#overlay #awpSkinList button,#overlay #skillPick button,#overlay #netBox button{color:var(--lt);background:var(--lb);border-color:color-mix(in srgb,var(--la) 35%,var(--lb))}
+  #overlay #loadP1 button:hover,#overlay #keyBinds button:hover,#overlay #skinList button:hover,#overlay #gunSkinList button:hover,#overlay #awpSkinList button:hover,#overlay #skillPick button:hover,#overlay #netBox button:hover{border-color:color-mix(in srgb,var(--la) 70%,var(--lt));background:color-mix(in srgb,var(--la) 10%,var(--lb))}
+  #overlay #loadP1 button.on,#overlay #keyBinds button.on,#overlay #skinList button.on,#overlay #gunSkinList button.on,#overlay #awpSkinList button.on,#overlay #skillPick button.on{border-color:var(--la);background:color-mix(in srgb,var(--la) 18%,transparent);color:var(--lt);box-shadow:0 0 10px color-mix(in srgb,var(--la) 45%,transparent)}
+  #overlay #loadP1 .nm{color:var(--lt)} #overlay #loadP1 .sk,#overlay #keyBinds button b{color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay #loadP1 .st i{background:color-mix(in srgb,var(--la) 10%,var(--lb))} #overlay #loadP1 .st i b{background:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay .skins .lbl,#overlay #netBox .lbl,#overlay #skillPick .cat{color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay #netBox input{color:var(--lt);background:var(--lb);border-color:color-mix(in srgb,var(--la) 35%,var(--lb))}
+  #overlay #gacha .gpool,#overlay #gacha .gres{background:color-mix(in srgb,var(--la) 10%,var(--lb));border-color:color-mix(in srgb,var(--la) 35%,var(--lb))}
+  #overlay #gacha .gp{color:color-mix(in srgb,var(--lt) 65%,var(--lb))} #overlay #gacha .gc{color:var(--lt)}
+  #overlay #gacha button{color:var(--lt);background:var(--lb);border-color:color-mix(in srgb,var(--la) 70%,var(--lt))}
+  #overlay #gacha button:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
+  #overlay .colPick label{display:flex;align-items:center;gap:6px;font-size:13px}
+  #overlay .colPick input[type=color]{width:44px;height:30px;padding:0;border:2px solid var(--la);border-radius:6px;background:none;cursor:pointer}
+  #overlay #colPresets button i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14181e">
@@ -306,6 +346,13 @@
         <div class="lbl" data-en="M7 · Skin">M7 · 枪皮</div><div id="gunSkinList"></div>
         <div class="lbl" style="margin-top:14px" data-en="AWP · Skin" data-de="AWP · Skin">AWP · 枪皮</div><div id="awpSkinList"></div>
         <div class="lbl" style="margin-top:14px" data-en="Melee · Pick one to bring into the match">近战武器 · 选一把带进对局</div><div id="skinList"></div>
+        <div class="lbl" style="margin-top:14px" data-en="Character skin · 64×64 PNG (blocky character skin format)" data-de="Figuren-Skin · 64×64 PNG (Block-Figuren-Format)">人物皮肤 · 64×64 PNG（方块人物皮肤格式）</div>
+        <div class="opts" style="align-items:center;gap:10px">
+          <canvas id="skinPrev" width="64" height="64" style="width:96px;height:96px;image-rendering:pixelated;border:2px solid var(--la);border-radius:6px;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px"></canvas>
+          <button id="skinUp"></button><button id="skinDel"></button>
+          <input type="file" id="skinFile" accept="image/png" style="display:none">
+        </div>
+        <div class="hint" id="skinMsg" style="text-align:left"></div>
       </section>
       <section data-pane="gacha" class="skins">
         <h2 data-en="Draws" data-de="Ziehungen">抽卡</h2>
@@ -334,6 +381,13 @@
         <div class="lbl" style="margin-top:14px" data-en="Keys · click one, then press the new key" data-de="Tasten · anklicken, dann neue Taste drücken">按键 · 点一下，再按新的键</div>
         <div id="keyBinds"></div>
         <div class="opts" style="margin-top:8px"><button id="kbReset"></button><button id="optLayout"></button></div>
+        <div class="lbl" style="margin-top:14px" data-en="Lobby colors" data-de="Lobby-Farben">大厅配色</div>
+        <div class="opts colPick" style="align-items:center;gap:10px;flex-wrap:wrap">
+          <label><span data-en="Background" data-de="Hintergrund">背景</span> <input type="color" id="colBg"></label>
+          <label><span data-en="Accent" data-de="Akzent">主色</span> <input type="color" id="colAc"></label>
+          <label><span data-en="Text" data-de="Schrift">字体</span> <input type="color" id="colTx"></label>
+        </div>
+        <div class="opts" id="colPresets" style="margin-top:6px"></div>
         <div class="opts" style="margin-top:14px"><button id="optUpdate"></button></div>
         <div class="hint" id="verTag" style="margin-top:8px;opacity:.6"></div>
       </section>
@@ -985,12 +1039,13 @@ const vestMat = new THREE.MeshStandardMaterial({ color: 0x4a4836, roughness: 0.8
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8a47f, roughness: 0.7 });
 const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 });
 const helmetMat = new THREE.MeshStandardMaterial({ color: 0x55573f, roughness: 0.8 });
+const BODY_PARTS = [];   // 自己身体的零件（换自定义皮肤时隐藏）
 function bodyMesh(geo, mat, parent, x, y, z, fpHidden = false) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.castShadow = true;
   if (fpHidden) m.layers.set(BODY_LAYER);
-  parent.add(m);
+  parent.add(m); BODY_PARTS.push(m);
   return m;
 }
 // 两点之间放一根胶囊（两头圆，不会看到切面）
@@ -1170,7 +1225,7 @@ document.addEventListener('mouseleave', () => { mouseInside = false; });
 document.addEventListener('mouseenter', () => { mouseInside = true; });
 function setLocked(v) {
   locked = v;
-  overlay.style.display = locked ? 'none' : 'flex';
+  overlay.style.display = locked || window.__voting ? 'none' : 'flex';   // 整场结束投票时放开鼠标，但先不弹大厅
   document.body.style.cursor = locked && dragMode ? 'none' : '';
   if (!locked) for (const k in keys) keys[k] = false;
 }
@@ -1354,7 +1409,60 @@ function updateOpts() {
   const bv = window.__BUILD || '';   // 网站版才有：yyyyMMddHHmmss（UTC）
   $('verTag').textContent = T('版本：', 'Version: ', 'Version: ') + (bv ? new Date(Date.UTC(+bv.slice(0, 4), +bv.slice(4, 6) - 1, +bv.slice(6, 8), +bv.slice(8, 10), +bv.slice(10, 12))).toLocaleString() : T('本地', 'local', 'lokal'));
   $('optUpdate').textContent = T('一键更新', 'Update now', 'Jetzt aktualisieren');
+  window.__colDraw && window.__colDraw();
+  window.__skinLabel && window.__skinLabel();
 }
+// 人物皮肤上传 / 清除（存在本机，下次打开还在）
+(() => {
+  const prev = $('skinPrev'), cx = prev.getContext('2d'), msg = t => { $('skinMsg').textContent = t; };
+  const draw = url => { cx.clearRect(0, 0, 64, 64); if (!url) return; const i = new Image(); i.onload = () => cx.drawImage(i, 0, 0); i.src = url; };
+  const label = () => { $('skinUp').textContent = T('上传皮肤 PNG', 'Upload skin PNG', 'Skin-PNG hochladen'); $('skinDel').textContent = T('用回默认', 'Use default', 'Standard'); };
+  label(); window.__skinLabel = label;
+  try { draw(localStorage.getItem('mcSkin')); } catch {}
+  $('skinUp').onclick = () => $('skinFile').click();
+  $('skinFile').onchange = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => window.__skin.load(r.result, ok => {
+      if (!ok) { msg(T('只支持 64×64 或 64×32 的 PNG', 'Only 64×64 or 64×32 PNG works', 'Nur 64×64- oder 64×32-PNG')); return; }
+      try { localStorage.setItem('mcSkin', r.result); } catch {}
+      draw(r.result); msg(T('换好了，切第三人称（滚轮）就能看到', 'Done — switch to third person (scroll) to see it', 'Fertig — mit dem Mausrad in die dritte Person wechseln'));
+    });
+    r.readAsDataURL(f);
+  };
+  $('skinDel').onclick = () => { window.__skin.clear(); try { localStorage.removeItem('mcSkin'); } catch {} draw(null); msg(''); };
+})();
+// ===== 大厅自定义配色：背景 / 主色 / 字体，存在本机 =====
+(() => {
+  const DEF = { bg: '#ffffff', ac: '#00ffff', tx: '#0b3a44' };
+  const PRE = [
+    ['默认 白+青', 'Default', 'Standard', DEF],
+    ['深色', 'Dark', 'Dunkel', { bg: '#10151c', ac: '#00ffff', tx: '#e6f7ff' }],
+    ['粉色', 'Pink', 'Rosa', { bg: '#fff5fa', ac: '#ff5fa8', tx: '#4a1030' }],
+    ['绿色', 'Green', 'Grün', { bg: '#f4fff4', ac: '#2fd35a', tx: '#123a1c' }],
+    ['橙色', 'Orange', 'Orange', { bg: '#fffaf2', ac: '#ffa020', tx: '#3e2508' }],
+  ];
+  let c; try { c = Object.assign({}, DEF, JSON.parse(localStorage.getItem('lobbyCol') || '{}')); } catch { c = { ...DEF }; }
+  const apply = () => {
+    const s = document.documentElement.style;
+    s.setProperty('--lb', c.bg); s.setProperty('--la', c.ac); s.setProperty('--lt', c.tx);
+    $('colBg').value = c.bg; $('colAc').value = c.ac; $('colTx').value = c.tx;
+    try { localStorage.setItem('lobbyCol', JSON.stringify(c)); } catch {}
+  };
+  [['colBg', 'bg'], ['colAc', 'ac'], ['colTx', 'tx']].forEach(([id, k]) => $(id).addEventListener('input', e => { c[k] = e.target.value; apply(); }));
+  const box = $('colPresets');
+  const draw = () => {
+    box.innerHTML = '';
+    PRE.forEach(([zh, en, de, p]) => {
+      const b = document.createElement('button');
+      b.innerHTML = `<i style="background:${p.ac};outline:2px solid ${p.bg}"></i>`;
+      b.append(T(zh, en, de));
+      b.onclick = () => { c = { ...p }; apply(); };
+      box.append(b);
+    });
+  };
+  draw(); window.__colDraw = draw; apply();
+})();
 // 一键更新：看网站上有没有新版本；有就清掉手机里存的旧文件，重新打开最新版
 $('optUpdate').addEventListener('click', async e => {
   e.stopPropagation();
@@ -1553,7 +1661,7 @@ gLimb(vmM7.g, [-0.02, -0.03, -0.26], [-0.21, -0.27, 0.02], 0.03, 0.046, shirtMat
 vmRoot.add(vmM7.g);
 
 // 第三人称：身体手里的枪 + 手臂（第一人称时只投影子）
-const GUN_AT = new V3(0.07, 0.36, -0.2);       // 枪在上半身坐标里的位置
+const GUN_AT = new V3(0.2, 0.42, -0.36);       // 枪在上半身坐标里的位置
 const worldM7 = buildM7(false);
 worldM7.parts = worldM7.g.children.filter(o => o !== worldM7.muzzle);
 worldM7.g.position.copy(GUN_AT);
@@ -1562,25 +1670,31 @@ worldM7.g.traverse(o => { o.layers.set(BODY_LAYER); if (o.isMesh) o.castShadow =
 // 两套手臂姿势：端枪 / 空手（丢掉枪后手垂下来）
 function buildArms(targets) {
   const grp = new THREE.Group(); spine.add(grp);
-  for (const [S, T, pole] of targets) {
-    const { E, T: Tc } = ikElbow(S, T, 0.29, 0.27, pole.normalize());
-    limbBetween(S, E, 0.05, shirtMat, grp, true);
-    limbBetween(E, Tc, 0.042, shirtMat, grp, true);
+  targets.forEach(([S, T, pole], i) => {
+    const sd = i === 0 ? "R" : "L";
+    const { E, T: Tc } = ikElbow(S, T, 0.36, 0.34, pole.normalize());
+    limbBetween(S, E, 0.05, shirtMat, grp, true).userData.skArm = [sd, 0, 0.36];
+    limbBetween(E, Tc, 0.042, shirtMat, grp, true).userData.skArm = [sd, 1, 0.34];
     bodyMesh(new THREE.BoxGeometry(0.06, 0.08, 0.09), gloveMat, grp, Tc.x, Tc.y, Tc.z, true);
-  }
+  });
   return grp;
 }
 const SH_R = new V3(0.19, 0.46, 0.02), SH_L = new V3(-0.19, 0.46, 0.02);
 for (const S of [SH_R, SH_L]) bodyMesh(new THREE.SphereGeometry(0.065, 12, 10), vestMat, spine, S.x, S.y, S.z, true);  // 肩膀
 const armsGun = buildArms([
   [SH_R, GUN_AT.clone().add(new V3(0.005, -0.07, 0.08)), new V3(0.6, -1, 0.4)],   // 右手握把
-  [SH_L, GUN_AT.clone().add(new V3(0, -0.02, -0.30)), new V3(-0.6, -1, 0.2)],     // 左手托护木
+  [SH_L, GUN_AT.clone().add(new V3(0, -0.02, -0.2)), new V3(-0.6, -1, 0.2)],     // 左手托护木
 ]);
 const armsEmpty = buildArms([
   [SH_R, new V3(0.25, 0.03, 0.04), new V3(0.3, 0, 1)],
   [SH_L, new V3(-0.25, 0.03, 0.04), new V3(-0.3, 0, 1)],
 ]);
 armsEmpty.visible = false;
+const armsShield = buildArms([
+  [SH_R, new V3(0.17, 0.3, -0.44), new V3(0.6, -1, 0.3)],
+  [SH_L, new V3(-0.17, 0.3, -0.44), new V3(-0.6, -1, 0.3)],
+]);
+armsShield.visible = false;
 
 // ---------- 近战（3 号位）：五把刀，在开始界面选 ----------
 // 每把刀：原点在刀刃根部（刀柄前端），刀刃朝 -z，刀柄往 +z，y 朝上
@@ -1909,6 +2023,115 @@ for (const k of KNIVES) { worldKnives[k.id] = k.build(); worldKnifeRoot.add(worl
 worldKnifeRoot.traverse(o => { o.layers.set(BODY_LAYER); if (o.isMesh) o.castShadow = true; });
 const worldKnife = { g: worldKnifeRoot };
 worldKnifeRoot.visible = false;
+// 第三人称刀动作：右手按攻击 / 检视实时摆动（上臂、前臂长度固定，用反向运动学算肘部）
+armsKnife.children.slice(0, 3).forEach(m => m.visible = false);   // 原来固定姿势的右手藏起来
+const tpkUp = bodyMesh(new THREE.CapsuleGeometry(0.05, 0.36 - 0.05, 4, 10), shirtMat, armsKnife, 0, 0, 0, true);
+const tpkFo = bodyMesh(new THREE.CapsuleGeometry(0.042, 0.34 - 0.042, 4, 10), shirtMat, armsKnife, 0, 0, 0, true);
+const tpkHand = bodyMesh(new THREE.BoxGeometry(0.06, 0.08, 0.09), gloveMat, armsKnife, 0, 0, 0, true);
+const tpkSet = (m, A, B) => { m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); };
+const tpkPole = new V3(0.6, -1, 0.3).normalize(), tpkT = new V3(), tpkOff = new V3();
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+function tpKnifeTick() {
+  if (!armsKnife.visible) return;
+  let rx = 0.35, ry = 0, rz = 0.3;
+  tpkOff.set(0, 0, 0);
+  const K = curKnife().anim;
+  if (meleeT > 0 && meleeTrack) {
+    const p = 1 - meleeT / meleeDur;
+    if (meleeTrack === K.stab) {          // 重击：先往回收，再猛地往前捅
+      const back = ease(p / 0.35) * (1 - ease((p - 0.35) / 0.2)), fwd = ease((p - 0.35) / 0.2) * (1 - ease((p - 0.75) / 0.25));
+      tpkOff.set(-0.05 * back, 0.1 * back + 0.06 * fwd, 0.14 * back - 0.32 * fwd);
+      rx = 0.35 - 0.6 * back + 1.25 * fwd;   // 刀尖朝前
+    } else {                              // 轻击：从右上往左下划过去（第二刀反过来）
+      const dir = meleeTrack === K.slash2 ? -1 : 1;
+      const wind = ease(p / 0.3) * (1 - ease((p - 0.3) / 0.3)), sw = ease((p - 0.3) / 0.3), ret = ease((p - 0.7) / 0.3);
+      const s = sw * (1 - ret);
+      tpkOff.set(dir * (0.12 * wind - 0.42 * s), 0.16 * wind - 0.14 * s, -0.05 * wind - 0.2 * s);
+      ry = dir * (0.6 * wind - 1.1 * s); rz = 0.3 + dir * (0.5 * wind - 1.2 * s); rx = 0.35 + 0.4 * s;
+    }
+  } else if (inspectT > 0) {              // 检视：举到胸前，刀在手里转一圈再翻过来看
+    const p = 1 - inspectT / inspectDur, up = ease(p / 0.15) * (1 - ease((p - 0.85) / 0.15));
+    tpkOff.set(-0.14 * up, 0.16 * up, 0.05 * up);
+    ry = up * (Math.sin(p * Math.PI * 2) * 1.2); rz = 0.3 + up * ease((p - 0.2) / 0.5) * Math.PI * 2; rx = 0.35 - 0.3 * up;
+  }
+  tpkT.copy(KNIFE_AT).add(tpkOff);
+  const { E, T: Tc } = ikElbow(SH_R, tpkT, 0.36, 0.34, tpkPole);
+  tpkSet(tpkUp, SH_R, E); tpkSet(tpkFo, E, Tc); tpkHand.position.copy(Tc);
+  worldKnifeRoot.position.copy(Tc).add(new V3(0, 0.02, 0));
+  worldKnifeRoot.rotation.set(rx, ry, rz);
+}
+// ---------- 自定义人物皮肤：读 64×64（或旧版 64×32）的方块人物皮肤 PNG ----------
+// 头、身体、手臂、腿换成贴了皮肤的方块；原来的身体零件藏起来（手套留着）
+tpkUp.userData.skArm = ['R', 0, 0.36]; tpkFo.userData.skArm = ['R', 1, 0.34];
+const SKIN_HIDE = new THREE.MeshBasicMaterial({ visible: false });
+const skinBoxes = [];
+let mcMat = null, mcOverMat = null, skinOn = false;
+// 一个方块：w,h,d 是米；u,v,pw,ph,pd 是皮肤图上的像素位置和尺寸；t0..t1 只取侧面的一段（手臂腿上下两节）
+function mcBox(w, h, d, u, v, pw, ph, pd, H, mat, t0 = 0, t1 = 1) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  const sy = v + pd + ph * t0, sh = ph * (t1 - t0);
+  const rects = [[u, sy, pd, sh], [u + pd + pw, sy, pd, sh], [u + pd, v, pw, pd, 1], [u + pd + pw, v, pw, pd], [u + 2 * pd + pw, sy, pw, sh], [u + pd, sy, pw, sh]];
+  rects.forEach(([x, y, rw, rh, flip], f) => {
+    for (let k = 0; k < 4; k++) {
+      let a = k & 1, b = k < 2 ? 1 : 0;
+      if (flip) { a = 1 - a; b = 1 - b; }
+      uv.setXY(f * 4 + k, (x + a * rw) / 64, 1 - (y + (1 - b) * rh) / H);
+    }
+  });
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.userData.skinBox = true;
+  return m;
+}
+function skinClear() {
+  for (const m of skinBoxes) m.parent && m.parent.remove(m);
+  skinBoxes.length = 0;
+  for (const m of BODY_PARTS) if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; }
+  skinOn = false;
+}
+function skinBuild(img) {
+  skinClear();
+  const H = img.height >= 64 ? 64 : 32;
+  const tex = new THREE.Texture(img); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
+  mcMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5 });
+  mcOverMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, alphaTest: 0.5, side: THREE.DoubleSide });
+  const add = (parent, m, x, y, z, layer) => { m.position.set(x, y, z); if (layer) m.layers.set(BODY_LAYER); parent.add(m); skinBoxes.push(m); return m; };
+  // 头 + 帽子层（头第一人称不显示）
+  add(spine, mcBox(0.26, 0.26, 0.26, 0, 0, 8, 8, 8, H, mcMat), 0, 0.64, 0, true);
+  add(spine, mcBox(0.285, 0.285, 0.285, 32, 0, 8, 8, 8, H, mcOverMat), 0, 0.64, 0, true);
+  // 身体
+  add(spine, mcBox(0.42, 0.52, 0.24, 16, 16, 8, 12, 4, H, mcMat), 0, 0.25, 0);
+  if (H === 64) add(spine, mcBox(0.44, 0.54, 0.26, 16, 32, 8, 12, 4, H, mcOverMat), 0, 0.25, 0);
+  // 腿：大腿取上半截，小腿取下半截；旧版 64×32 左腿用右腿的图
+  for (const [leg, L] of [[legR, false], [legL, true]]) {
+    const [u, v] = L && H === 64 ? [16, 48] : [0, 16];
+    add(leg.hip, mcBox(0.15, 0.52, 0.15, u, v, 4, 12, 4, H, mcMat, 0, 0.5), 0, -0.2, 0);
+    add(leg.knee, mcBox(0.15, 0.46, 0.15, u, v, 4, 12, 4, H, mcMat, 0.5, 1), 0, -0.23, 0);
+  }
+  // 手臂：每一节胶囊外面套一节方块（胶囊的 y 轴从肩膀指向手，所以方块倒过来放）
+  for (const m of BODY_PARTS) {
+    const a = m.userData.skArm; if (!a) continue;
+    const [u, v] = a[0] === 'L' && H === 64 ? [32, 48] : [40, 16];
+    const bx = mcBox(a[1] ? 0.1 : 0.11, a[2], a[1] ? 0.1 : 0.11, u, v, 4, 12, 4, H, mcMat, a[1] ? 0.5 : 0, a[1] ? 0.5 + 0.5 : 0.5);
+    bx.rotation.z = Math.PI; bx.layers.set(BODY_LAYER); m.add(bx); skinBoxes.push(bx);
+  }
+  // 原来的身体零件藏起来（手套留着）
+  for (const m of BODY_PARTS) if (m.material !== gloveMat && !m.userData.mat0) { m.userData.mat0 = m.material; m.material = SKIN_HIDE; }
+  skinOn = true;
+}
+function skinLoad(url, done) {
+  const img = new Image();
+  img.onload = () => {
+    if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) { done && done(false); return; }
+    skinBuild(img); done && done(true);
+  };
+  img.onerror = () => done && done(false);
+  img.src = url;
+}
+{
+  const saved = (() => { try { return localStorage.getItem('mcSkin'); } catch { return null; } })();
+  if (saved) skinLoad(saved);
+}
+window.__skin = { load: skinLoad, clear: skinClear, get on() { return skinOn; } };
 
 function applyKnifeSkin(id) {
   if (!KNIVES.some(k => k.id === id)) return;
@@ -3205,6 +3428,9 @@ function setGunVisible() {
   armsGun.visible = g;
   vmKnife.g.visible = k; worldKnife.g.visible = k; armsKnife.visible = k;
   armsEmpty.visible = false;
+  const su = !!(window.__shieldUp && window.__shieldUp());   // 举盾时：第三人称把枪 / 刀收起来，两只手扶着盾
+  if (su) { worldM7.g.visible = worldM14.g.visible = worldAWP.g.visible = worldKnife.g.visible = false; armsGun.visible = armsKnife.visible = false; }
+  armsShield.visible = su;
 }
 const sfxKnifeOpen = () => { sfxClick(0.15); sNoise(0.12, 'bandpass', 4000, 6500, 0.25, 3, 0.17); };   // 按钮咔哒 + 刀刃弹出
 // 刀动作里按时间点触发的声音
@@ -3647,8 +3873,8 @@ function buildBot(id, side) {
   const gun = buildM7(false);
   gun.g.position.copy(GUN_AT); spine.add(gun.g);
   gun.g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  for (const [S, T, pole] of [[SH_R, GUN_AT.clone().add(new V3(0.005, -0.07, 0.08)), new V3(0.6, -1, 0.4)], [SH_L, GUN_AT.clone().add(new V3(0, -0.02, -0.30)), new V3(-0.6, -1, 0.2)]]) {
-    const { E, T: Tc } = ikElbow(S, T, 0.29, 0.27, pole.normalize());
+  for (const [S, T, pole] of [[SH_R, GUN_AT.clone().add(new V3(0.005, -0.07, 0.08)), new V3(0.6, -1, 0.4)], [SH_L, GUN_AT.clone().add(new V3(0, -0.02, -0.2)), new V3(-0.6, -1, 0.2)]]) {
+    const { E, T: Tc } = ikElbow(S, T, 0.36, 0.34, pole.normalize());
     part(limbBetween(S, E, 0.05, BM.shirt, spine), 'body');
     part(limbBetween(E, Tc, 0.042, BM.shirt, spine), 'body');
     part(mesh(new THREE.BoxGeometry(0.06, 0.08, 0.09), gloveMat, spine, Tc.x, Tc.y, Tc.z), 'body');
@@ -4271,6 +4497,22 @@ const shieldVm = new THREE.Group();
   shieldVm.cracks = { clear() { for (const p of panels) p.cracks.clear(); } };
 }
 shieldVm.position.set(0.0, -0.02, 0); shieldVm.visible = false; vmScene.add(shieldVm);
+// 第三人称 / 影子里的盾：举盾时挡在身前；选了盾当大招但没开时背在背上
+const shieldTp = shieldVm.panels[0].clone();
+shieldTp.remove(shieldTp.children.find(o => o.isGroup));          // 裂纹不用复制
+shieldTp.glass = shieldTp.children.find(o => o.material && o.material.transparent);
+shieldTp.traverse(o => { o.layers.set(BODY_LAYER); if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+shieldTp.visible = false; spine.add(shieldTp);
+let shieldTpPrev = false;
+function shieldTpTick() {
+  if (shieldUp !== shieldTpPrev) { shieldTpPrev = shieldUp; setGunVisible(); }
+  const back = !shieldUp && skPick.ult === 'shield';
+  shieldTp.visible = !playerDead && (shieldUp || back);
+  if (!shieldTp.visible) return;
+  shieldTp.glass.visible = shieldVm.panels[0].glass.visible;
+  if (shieldUp) { shieldTp.position.set(0.02, 0.5, -0.5); shieldTp.rotation.set(0, 0, 0); shieldTp.scale.setScalar(1.55); }
+  else { shieldTp.position.set(0, 0.42, 0.22); shieldTp.rotation.set(-0.08, Math.PI, 0); shieldTp.scale.setScalar(1.15); }
+}
 
 const projMats = {
   mini: new THREE.MeshStandardMaterial({ color: 0x3d4a2a, roughness: 0.6 }), smoke: new THREE.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.6 }),
@@ -4817,6 +5059,7 @@ function endRound(usWon, how) {
     bannerEl.innerHTML = `<div style="color:${weWin ? '#7cc4ff' : '#ff8a7a'};font-size:1.25em">${weWin ? T('我方赢下整场比赛！', 'Your team wins the match!', 'Dein Team gewinnt das Match!') : T('敌方赢下整场比赛', 'The enemy wins the match', 'Der Gegner gewinnt das Match')}</div><div style="font-size:22px;font-weight:800;margin-top:6px;color:#fff">${ourBomb} : ${theirBomb}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
     sTone(weWin ? 520 : 300, weWin ? 1040 : 150, 0.9, 0.35, 'triangle');
     if (weWin) sTone(780, 1170, 0.7, 0.25, 'triangle', 0.25);
+    voteStart();   // 真人投票：再来一局 / 回大厅
     return;
   }
   bannerEl.innerHTML = `<div style="color:${usWon ? '#7cc4ff' : '#ff8a7a'}">${usWon ? T('我方赢下这一回合', 'Your team wins the round', 'Dein Team gewinnt die Runde') : T('敌方赢下这一回合', 'The enemy wins the round', 'Der Gegner gewinnt die Runde')}</div><div style="font-size:15px;font-weight:600;margin-top:6px;color:#ddd">${how} · ${ourBomb} : ${theirBomb}</div><div id="nextRound" style="font-size:13px;margin-top:6px;color:#aaa"></div>`;
@@ -4839,11 +5082,72 @@ function startRound() {
   addFeed(T(`第 ${roundNo} 回合开始`, `Round ${roundNo} begins`, `Runde ${roundNo} beginnt`));
   if (window.NET?.host) netBcast({ t: 'start', n: roundNo });
 }
+// ---- 整场结束：真人投票「再来一局 / 回大厅」，电脑人不投；没投完或平票就回大厅 ----
+const VOTE_T = 15;
+let vote = null;
+const voteEl = document.createElement('div');
+voteEl.style.cssText = 'position:fixed;left:50%;top:50%;transform:translateX(-50%);z-index:80;display:none;text-align:center;font:600 15px system-ui,sans-serif;color:#fff;background:rgba(8,14,20,.9);border:2px solid #00ffff;border-radius:14px;padding:14px 18px;min-width:300px;box-shadow:0 0 24px rgba(0,255,255,.35)';
+voteEl.innerHTML = `<div class="vq" style="margin-bottom:10px"></div><div style="display:flex;gap:10px;justify-content:center"><button data-v="again"></button><button data-v="lobby"></button></div><div class="vs" style="margin-top:10px;font-size:12px;color:#9ee"></div>`;
+for (const b of voteEl.querySelectorAll('button')) b.style.cssText = 'font:700 15px system-ui,sans-serif;padding:10px 16px;border-radius:10px;border:2px solid #00ffff;background:transparent;color:#fff;cursor:pointer;min-width:120px';
+document.body.appendChild(voteEl);
+const humanCount = () => { if (!window.NET?.on || !NET.roster) return 1; let n = 0; for (const t of ['T', 'CT']) for (const e of NET.roster[t]) if (e) n++; return Math.max(1, n); };
+function renderVote() {
+  if (!vote) { voteEl.style.display = 'none'; return; }
+  voteEl.style.display = 'block';
+  voteEl.querySelector('.vq').textContent = T('整场比赛结束 · 接下来怎么办？（只有真人投票）', 'Match over · what next? (only real players vote)', 'Match vorbei · wie weiter? (nur echte Spieler stimmen ab)');
+  const [ba, bl] = voteEl.querySelectorAll('button');
+  ba.textContent = T('再来一局', 'Play again', 'Nochmal') + ' · ' + vote.again;
+  bl.textContent = T('回大厅', 'Back to lobby', 'Zur Lobby') + ' · ' + vote.lobby;
+  ba.style.background = vote.mine === 'again' ? 'rgba(0,255,255,.3)' : 'transparent';
+  bl.style.background = vote.mine === 'lobby' ? 'rgba(0,255,255,.3)' : 'transparent';
+  voteEl.querySelector('.vs').textContent = T(`已投 ${vote.again + vote.lobby} / ${vote.n} 人 · ${Math.max(0, Math.ceil(vote.t))} 秒后结束（没投完或平票就回大厅）`, `${vote.again + vote.lobby} / ${vote.n} voted · ends in ${Math.max(0, Math.ceil(vote.t))} s (not everyone voted or a tie = lobby)`, `${vote.again + vote.lobby} / ${vote.n} abgestimmt · endet in ${Math.max(0, Math.ceil(vote.t))} s (unvollständig oder Gleichstand = Lobby)`);
+}
+function voteStart() {
+  vote = { t: VOTE_T, mine: null, again: 0, lobby: 0, n: humanCount(), ids: {} };
+  window.__voting = true;
+  if (document.pointerLockElement) document.exitPointerLock(); else setLocked(false);   // 放开鼠标好点按钮
+  renderVote();
+}
+function relock() {
+  const fb = () => { dragMode = true; setLocked(true); };
+  try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(fb); } catch { fb(); }
+}
+function castVote(id, v) {   // 房主 / 单机：记票；朋友：把票发给房主
+  if (!vote) return;
+  if (window.NET?.client) { sendHost({ t: 'vote', v }); return; }
+  vote.ids[id] = v;
+  vote.again = Object.values(vote.ids).filter(x => x === 'again').length;
+  vote.lobby = Object.values(vote.ids).filter(x => x === 'lobby').length;
+  if (window.NET?.host) netBcast({ t: 'vtally', a: vote.again, l: vote.lobby, n: vote.n });
+  renderVote();
+  if (vote.again + vote.lobby >= vote.n) voteResolve();
+}
+function voteResolve() {
+  const r = vote && vote.again > vote.lobby ? 'again' : 'lobby';
+  if (window.NET?.host) netBcast({ t: 'vres', v: r });
+  voteApply(r);
+}
+function voteApply(r) {
+  vote = null; window.__voting = false; renderVote();
+  if (!window.NET?.client) startRound();   // 不管选哪个，都先把下一局准备好（第 1 回合，比分清零）
+  else { matchOver = false; ourBomb = theirBomb = 0; }
+  if (r === 'again') relock();             // 再来一局：直接进游戏（浏览器不让自动锁鼠标时，会显示大厅，点一下继续）
+  else { setLocked(false); addFeed(T('投票结果：回大厅', 'Vote result: back to lobby', 'Abstimmung: zurück zur Lobby')); }
+}
+voteEl.addEventListener('click', e => {
+  e.stopPropagation();
+  const v = e.target.closest('button')?.dataset.v;
+  if (!v || !vote || vote.mine) return;
+  vote.mine = v; renderVote();
+  castVote(window.NET?.myId || 'me', v);
+});
 function updateRound(dt) {
-  if (window.NET?.client) { const n = document.getElementById('nextRound'); if (n && roundOver) n.textContent = T(`下一回合马上开始`, `Next round soon`, `Nächste Runde gleich`); return; }   // 联机时回合由房主管
-  if (!(locked || window.__botsAlways || window.NET?.on)) return;
+  if (vote) { vote.t -= dt; if (Math.ceil(vote.t + dt) !== Math.ceil(vote.t)) renderVote(); if (vote.t <= 0 && !window.NET?.client) voteResolve(); }
+  if (window.NET?.client) { const n = document.getElementById('nextRound'); if (n && roundOver && !matchOver) n.textContent = T(`下一回合马上开始`, `Next round soon`, `Nächste Runde gleich`); return; }   // 联机时回合由房主管
+  if (!(locked || window.__voting || window.__botsAlways || window.NET?.on)) return;
   if (window.__newMatch) { window.__newMatch = false; matchOver = false; ourBomb = theirBomb = 0; roundNo = 1; roundT = ROUND_T; roundOver = false; bannerEl.innerHTML = ''; clearSkillWorld(); }
   if (roundOver) {
+    if (matchOver) return;   // 整场结束：等投票
     roundEndT -= dt;
     const n = document.getElementById('nextRound');
     if (n) n.textContent = T(`${Math.ceil(roundEndT)} 秒后下一回合`, `Next round in ${Math.ceil(roundEndT)} s`, `Nächste Runde in ${Math.ceil(roundEndT)} s`);
@@ -5493,6 +5797,7 @@ function netHandle(m, conn) {
       else if (tb) hostHitBot(tb, dmg, pup, String(m.w || '').slice(0, 20), m.part);
     }
     else if (m.t === 'died') hostKillEvent(sb, Array.isArray(m.by) ? m.by : null, String(m.w || '').slice(0, 20), true, true);
+    else if (m.t === 'vote') castVote(from, m.v === 'again' ? 'again' : 'lobby');   // 朋友投的票
     else if (m.t === 'chat') { const msg = { t: 'chat', name: sb ? NET.roster[sb[0]][sb[1]].name : '?', text: String(m.text || '').slice(0, 120), tm: sb ? sb[0] : '' }; netBcast(msg); chatShow(msg); }
     return;
   }
@@ -5511,6 +5816,8 @@ function netHandle(m, conn) {
     if (!playerDead && dp < 16) damagePlayer(Math.round(130 * (1 - dp / 16)), { name: T('C4 炸弹', 'C4'), pos: p });
   }
   else if (m.t === 'feed' && NET.client) netFeedShow(m);
+  else if (m.t === 'vtally' && NET.client && vote) { vote.again = +m.a || 0; vote.lobby = +m.l || 0; vote.n = +m.n || 1; renderVote(); }
+  else if (m.t === 'vres' && NET.client) voteApply(m.v === 'again' ? 'again' : 'lobby');
   else if (m.t === 'chat') chatShow(m);
 }
 
@@ -6145,7 +6452,7 @@ function update(dt) {
   const rightV = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
   camera.position.set(pos.x, pos.y + eyeH + bobY + stepSmooth, pos.z).addScaledVector(rightV, lean * LEAN_DIST);
   camera.rotation.set(pitch + recoilP, yaw + recoilY, -lean * LEAN_ROLL + 0.07 * slideK);   // 滑铲时镜头微微倾斜
-  updateBody(dt, hs);
+  updateBody(dt, hs); tpKnifeTick(); shieldTpTick();
   if (thirdPerson) placeThirdPersonCamera();
   updateWeapon(dt, hs);
   updateBots(dt);
@@ -6166,10 +6473,11 @@ window.__dbg = {
   pos, vel, keys, view: (y, p) => { yaw = y; pitch = p; }, get onGround() { return onGround; },
   fly: () => toggleFly(), get flying() { return flying; }, colliders, pen, NODES, SEED, bomb, bots,
   get yaw() { return yaw; }, get pitch() { return pitch; }, vm: { cam: vmCam, knives: vmKnives }, skPick,
+  win: (a, h) => bombWin(a, h || 'test'), get vote() { return vote; }, get matchOver() { return matchOver; }, get roundNo() { return roundNo; },
   sk: () => ({ ultCd, overloadT, anchorT, shieldActive, shieldUp, shieldHits, smallCd, coverCharges, itemCount, hp: playerHP, dead: playerDead, projs: projs.length, smokes: smokes.length, fires: fires.length, covers: covers.length }),
   hurtAt: (d, x, z) => { spawnProtectUntil = 0; damagePlayer(d, { name: 'test', pos: new V3(x, 0, z) }); },
   respawn: t => respawn(t), openAt, cellOcc,
-  render: () => renderFrame(), slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
+  render: () => renderFrame(), cam: camera, ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
   step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); },   // 手动推进 n 帧
 };
 
@@ -6409,7 +6717,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207205257';
+window.__BUILD = '20261207210440';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
