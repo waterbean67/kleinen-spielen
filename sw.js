@@ -1,5 +1,5 @@
 // 联网时先拿最新的文件（顺便存一份），没网时用存下的
-const CACHE = 'game-20261207172159';
+const CACHE = 'game-20261207172242';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);

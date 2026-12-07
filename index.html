@@ -4211,7 +4211,7 @@ const anchorMesh = new THREE.Group();
 }
 anchorMesh.visible = false; scene.add(anchorMesh);
 
-// 盾牌（第一人称）：两面，左手举左前方、右手举右前方，中间留一道缝看前面
+// 盾牌（第一人称）：两面，左手举左前方、右手举右前方，中间合拢，从观察窗看前面
 const shieldVm = new THREE.Group();
 {
   const plate = new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.55, roughness: 0.5 });
@@ -4232,7 +4232,7 @@ const shieldVm = new THREE.Group();
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.08), glassM);          // 靠里的小观察窗
     gl.position.set(ix + s * 0.065, 0.06, 0.004); p.add(gl);
     p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = ix + s * 0.065;
-    p.position.set(s * 0.215, -0.06, -0.4); p.rotation.set(0, -s * 0.42, s * 0.05);
+    p.position.set(s * 0.128, -0.06, -0.4); p.rotation.set(0, -s * 0.42, 0);   // 两面在中间合拢，不留缝
     p.base = p.position.clone(); p.side = s;
     shieldVm.add(p); panels.push(p);
   }
@@ -4700,8 +4700,8 @@ function updateSkills(dt) {
     const e = elbowT > 0 ? Math.sin((1 - elbowT / 0.4) * Math.PI) : 0, c = chargeT > 0 ? 1 : 0;
     shieldVm.position.set(0, -0.02 + Math.sin(bobPhase) * 0.008, -0.05 * c);
     const [L, R] = shieldVm.panels;   // 肘击时左边那面往前顶，冲盾时两面一起合拢
-    L.position.set(L.base.x + 0.03 * e + 0.04 * c, L.base.y - 0.02 * e, L.base.z - 0.12 * e);
-    R.position.set(R.base.x - 0.04 * c, R.base.y + Math.sin(bobPhase + 1) * 0.004, R.base.z);
+    L.position.set(L.base.x + 0.03 * e, L.base.y - 0.02 * e, L.base.z - 0.12 * e);
+    R.position.set(R.base.x, R.base.y + Math.sin(bobPhase + 1) * 0.004, R.base.z);
     L.rotation.y = 0.42 + 0.2 * e; R.rotation.y = -0.42;
   }
   anchorMesh.visible = anchorT > 0;
@@ -6316,7 +6316,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207172159';
+window.__BUILD = '20261207172242';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
