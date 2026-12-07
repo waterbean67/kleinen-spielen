@@ -209,6 +209,7 @@
   #overlay .side:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
   #overlay .side.t.on,#overlay .side.ct.on{border-color:var(--la);color:var(--lt);background:linear-gradient(135deg,color-mix(in srgb,var(--la) 30%,transparent),var(--lb));box-shadow:0 0 12px color-mix(in srgb,var(--la) 50%,transparent)}
   #overlay .side.t b,#overlay .side.ct b{color:var(--lt)} #overlay .side.on b{color:color-mix(in srgb,var(--la) 55%,var(--lt))}
+  #overlay #mapPick .side.on{border-color:var(--la);color:var(--lt);background:linear-gradient(135deg,color-mix(in srgb,var(--la) 30%,transparent),var(--lb));box-shadow:0 0 12px color-mix(in srgb,var(--la) 50%,transparent)} #overlay #mapPick .side b{color:var(--lt)}
   #overlay .opts button,#overlay .lang button{color:var(--lt);background:var(--lb);border:1px solid color-mix(in srgb,var(--la) 35%,var(--lb))}
   #overlay .opts button:hover,#overlay .lang button:hover{background:color-mix(in srgb,var(--la) 10%,var(--lb))}
   #overlay .opts button.on,#overlay .lang button.on{border-color:var(--la);color:var(--lt);background:color-mix(in srgb,var(--la) 22%,transparent)}
@@ -317,6 +318,12 @@
           <button data-sel="T" class="side t"><b data-en="Attackers" data-de="Angreifer">进攻方</b><small data-en="South spawn · carry the bomb to site A or B and plant it" data-de="Südstart · Bombe zu Platz A oder B bringen und legen">南边出生 · 把炸弹带到 A / B 包点装上</small></button>
           <button data-sel="CT" class="side ct"><b data-en="Defenders" data-de="Verteidiger">防守方</b><small data-en="North spawn · hold the sites and defuse the bomb" data-de="Nordstart · Plätze halten und Bombe entschärfen">北边出生 · 守住包点，装了就去拆</small></button>
         </div>
+        <h2 style="margin-top:20px" data-en="Choose a map" data-de="Karte wählen">选择地图</h2>
+        <div class="sides" id="mapPick">
+          <button data-map="city" class="side"><b data-en="Town" data-de="Stadt">城镇</b><small data-en="Outdoor · streets and alleys between buildings" data-de="Draußen · Straßen und Gassen zwischen Häusern">室外 · 楼房之间的街道和小巷</small></button>
+          <button data-map="lab" class="side"><b data-en="Lab" data-de="Labor">实验室</b><small data-en="Indoor · white halls, cyan lights, lots of corridors" data-de="Drinnen · weiße Hallen, Cyan-Licht, viele Gänge">室内 · 白墙青灯，走廊和拐角多</small></button>
+        </div>
+        <div class="hint" id="mapHint"></div>
         <div class="hint" data-en="Esc pauses the game and brings you back here" data-de="Esc pausiert und bringt dich hierher zurück">游戏里按 Esc 暂停并回到这里</div>
       </section>
       <section data-pane="net">
@@ -584,6 +591,9 @@ function addBox(x, y, z, w, h, d, kind, rot = 0) {
 const MAP_W = 45, Z0 = -66, Z1 = 66;          // 两边出生点到包点 / 中路的路长一样
 const MAP_D = (Z1 - Z0) / 2, ZC = (Z0 + Z1) / 2;
 const SEED = +(new URLSearchParams(location.search).get('seed') || 7);
+// 选哪张地图：地址栏 ?map=lab 优先，否则看大厅里选的（存在本机）
+const MAP_ID = (() => { const q = new URLSearchParams(location.search).get("map"); if (q) return q === "lab" ? "lab" : "city"; try { return localStorage.getItem("mapId") === "lab" ? "lab" : "city"; } catch { return "city"; } })();
+const LAB = MAP_ID === "lab";
 function mulberry32(a) {
   return function () {
     a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -622,6 +632,18 @@ MAT.awning = new THREE.MeshStandardMaterial({ color: 0xd8642c, roughness: 0.8, s
 MAT.leaf = new THREE.MeshStandardMaterial({ color: 0x5f8a3a, roughness: 0.9 });
 MAT.bark = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 });
 TEXSCALE.plaster = 4; TEXSCALE.terra = 2; TEXSCALE.ochre = 2;
+// ---- 实验室图的材质：白色墙板 / 浅灰地砖带青色格线 / 天花板 / 白色掩体带青色条 ----
+MAT.labWall = new THREE.MeshStandardMaterial({ map: makeTex('#eef3f5', g => { g.strokeStyle = 'rgba(110,135,145,.35)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 253, 253); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke(); }, 6), roughness: 0.55, metalness: 0.05 });
+MAT.labFloor = new THREE.MeshStandardMaterial({ map: makeTex('#d3dbde', g => {
+  g.strokeStyle = 'rgba(0,200,215,.5)'; g.lineWidth = 2;
+  for (let k = 0; k <= 256; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.stroke(); g.beginPath(); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); }
+  g.strokeStyle = 'rgba(80,100,110,.18)'; g.lineWidth = 1;
+  for (let k = 64; k < 256; k += 128) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 256); g.stroke(); g.beginPath(); g.moveTo(0, k); g.lineTo(256, k); g.stroke(); }
+}, 8), roughness: 0.4, metalness: 0.1 });
+MAT.labCeil = new THREE.MeshStandardMaterial({ map: makeTex('#f3f6f7', g => { g.strokeStyle = 'rgba(120,140,150,.25)'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254); }, 5), roughness: 0.8 });
+MAT.labCover = new THREE.MeshStandardMaterial({ map: makeTex('#f1f4f5', g => { g.fillStyle = '#00e6f0'; g.fillRect(0, 150, 256, 14); g.strokeStyle = 'rgba(90,110,120,.45)'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 250); }, 6), roughness: 0.45, metalness: 0.1 });
+MAT.labPillar = new THREE.MeshStandardMaterial({ map: makeTex('#e9eef0', g => { g.fillStyle = '#00e6f0'; g.fillRect(0, 26, 256, 9); g.fillRect(0, 226, 256, 9); g.strokeStyle = 'rgba(90,110,120,.3)'; g.lineWidth = 3; g.strokeRect(2, 2, 252, 252); }, 6), roughness: 0.5 });
+TEXSCALE.labWall = 2.5; TEXSCALE.labFloor = 4; TEXSCALE.labCeil = 3; TEXSCALE.labCover = 1.3; TEXSCALE.labPillar = 5;
 
 // 纯装饰（没有碰撞）
 function deco(x, y, z, w, h, d, mat, rot = 0) {
@@ -708,9 +730,71 @@ function siteMark(letter, x, z) {
   scene.add(m);
 }
 
+// ================= 地图二：实验室（室内，白墙 + 青色灯带，房间和走廊不对称，通道多） =================
+// 用一堆矩形拼出能走的地方（房间 + 走廊），剩下的全部填成墙；上面盖天花板
+// 坐标同城镇图：进攻方在南（z≈58），防守方在北（z≈-58）；A 在西偏北，B 在东偏南，中路是正中的中庭
+const LAB_CEIL = 5;
+const LAB_RECTS = [   // [x0, x1, z0, z1]
+  [-12, 12, 50, 64], [-12, 12, -64, -50],                         // 两边出生点
+  [-42, -20, -14, 6], [20, 42, -4, 16],                           // A 包点大厅 / B 包点大厅
+  [-8, 8, -8, 8],                                                 // 中庭
+  [-3, 3, 30, 50], [-10, 6, 18, 30], [-2, 4, 8, 18],              // 进攻方中路：走廊 → 门厅 → 进中庭
+  [-1, 5, -50, -34], [-6, 12, -34, -22], [-4, 2, -22, -8],        // 防守方中路：走廊 → 控制室 → 进中庭（错开）
+  [-36, -12, 54, 60], [-36, -30, 6, 60],                          // 进攻方去 A：西走廊 → A 长廊
+  [-30, -3, 40, 43],                                              // 中路走廊 ↔ A 长廊 的横穿小道
+  [-26, -18, 6, 24], [-20, -10, 20, 26], [-30, -26, 14, 17],      // A 坡道间 + 连门厅的走廊 + 连 A 长廊的小窗口
+  [12, 34, 52, 58], [28, 34, 16, 58],                             // 进攻方去 B：东走廊 → B 长廊
+  [6, 22, 24, 28], [18, 26, 16, 32], [26, 28, 22, 25],            // B 下层（从门厅过去）+ 和 B 长廊之间的门
+  [-20, -8, -3, 1], [8, 20, 1, 6],                                // 中庭西门 → A、中庭东门 → B
+  [-34, -12, -62, -56], [-34, -28, -62, -14],                     // 防守方去 A：西走廊 → A 北廊
+  [-20, -6, -30, -26], [-26, -18, -30, -14], [-28, -26, -24, -21],// 控制室 → A 天台间 → 和 A 北廊之间的门
+  [12, 26, -58, -52], [22, 34, -58, -40], [26, 32, -40, -4],      // 防守方去 B：东走廊 → B 后厅 → B 北廊
+  [12, 26, -30, -27],                                             // 控制室 → B 北廊 的横穿小道
+];
+const LAB_NODES = {
+  T: [0, 58, 9], CT: [0, -58, 9], M: [0, 0, 5],
+  A: [-31, -4, 7], B: [31, 6, 7],
+  // 进攻方
+  TM: [0, 40, 2], TL: [-2, 24, 4], TMA: [1, 13, 2],
+  TW: [-21, 57, 2], ALc: [-33, 57, 2], AL: [-33, 41.5, 2], AL2: [-33, 15.5, 2], TMW: [-16, 41.5, 1.2],
+  AR: [-22, 15, 3], ARA: [-22, 3, 2.5], ARS: [-15, 23, 2], ARE: [-21, 22, 1.5],
+  TE: [22, 55, 2], BLc: [31, 55, 2], BL: [31, 36, 2], BL2: [31, 23.5, 2],
+  TBE: [14, 26, 1.5], BLW: [22, 24, 3], BLE: [23, 13, 2],
+  MW: [-14, -1, 1.5], ME: [14, 3.5, 1.5],
+  // 防守方
+  CM1: [2, -42, 2], CM: [3, -28, 4], CMA: [-1, -15, 2],
+  CW: [-22, -59, 2], CAc: [-31, -59, 2], CA: [-31, -22.5, 2],
+  AH1: [-13, -28, 1.5], AHE: [-21, -28, 1.5], AH: [-22, -22.5, 3], AHA: [-22, -11, 2.5],
+  CE: [19, -55, 2], CBH: [28, -49, 4], CME: [19, -28.5, 1.2], CBJ: [29, -28.5, 2],
+};
+const LAB_EDGES = [
+  ['T', 'TM', 5], ['TM', 'TL', 5], ['TL', 'TMA', 5], ['TMA', 'M', 5],
+  ['T', 'TW', 5], ['TW', 'ALc', 5], ['ALc', 'AL', 5], ['AL', 'AL2', 5], ['AL2', 'A', 5],
+  ['TM', 'TMW', 3], ['TMW', 'AL', 3],
+  ['AL2', 'AR', 3], ['AR', 'ARA', 5], ['ARA', 'A', 5],
+  ['TL', 'ARS', 5], ['ARS', 'ARE', 3], ['ARE', 'AR', 5],
+  ['T', 'TE', 5], ['TE', 'BLc', 5], ['BLc', 'BL', 5], ['BL', 'BL2', 5], ['BL2', 'B', 5],
+  ['TL', 'TBE', 4], ['TBE', 'BLW', 4], ['BLW', 'BLE', 5], ['BLE', 'B', 5], ['BLW', 'BL2', 3],
+  ['M', 'MW', 4], ['MW', 'A', 4], ['M', 'ME', 4], ['ME', 'B', 4],
+  ['CT', 'CM1', 5], ['CM1', 'CM', 5], ['CM', 'CMA', 5], ['CMA', 'M', 5],
+  ['CT', 'CW', 5], ['CW', 'CAc', 5], ['CAc', 'CA', 5], ['CA', 'A', 5],
+  ['CM', 'AH1', 4], ['AH1', 'AHE', 4], ['AHE', 'AH', 5], ['AH', 'AHA', 5], ['AHA', 'A', 5], ['CA', 'AH', 2],
+  ['CT', 'CE', 5], ['CE', 'CBH', 5], ['CBH', 'CBJ', 5], ['CBJ', 'B', 5],
+  ['CM', 'CME', 3], ['CME', 'CBJ', 3],
+];
+// 到“能走的地方”的距离：负数 = 在房间 / 走廊里面，越负离墙越远
+function labOpenDist(x, z) {
+  let m = Infinity;
+  for (const [x0, x1, z0, z1] of LAB_RECTS) {
+    const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1);
+    const d = dx > 0 || dz > 0 ? Math.hypot(dx, dz) : -Math.min(x - x0, x1 - x, z - z0, z1 - z);
+    if (d < m) m = d;
+  }
+  return m;
+}
 // ---- 路网：南北两半各自设计（拐点、支道位置都不同），但路长调成一样 ----
 // 地点 [x, z, 半径]；中路、两个包点在正中间一排，两边共用
-const NODES = {
+const CITY_NODES = {
   M: [0, 0, 8], A: [-30, 0, 11], B: [30, 0, 11],      // 中路广场、A 包点、B 包点
   _AP: [-36.5, 0, 5.5], _BH: [37, 0, 4.6],            // 预留：A 高台、B 小屋
   // 南半边（进攻方）
@@ -724,7 +808,7 @@ const NODES = {
   BN1: [23.5, -50.5, 4], BN2: [40, -32.5, 4], BN3: [35, -15, 4.5],
   ASN: [-11, -19, 4], BSN: [14, -14, 4], MKN: [-23, -30, 4.5], UPN: [25, -27, 4],
 };
-const EDGES = [
+const CITY_EDGES = [
   ['T', 'LM', 6], ['LM', 'M', 5],
   ['T', 'AL1', 6], ['AL1', 'AL2', 5], ['AL2', 'AL3', 5], ['AL3', 'A', 6],
   ['T', 'BL1', 6], ['BL1', 'BL2', 5], ['BL2', 'BL3', 5], ['BL3', 'B', 6],
@@ -740,6 +824,7 @@ const EDGES = [
   ['UPN', 'BN2', 3.5], ['UPN', 'UM', 3], ['UPN', 'BSN', 3],
   ['M', 'ASN', 3], ['M', 'BSN', 3.5],
 ];
+const NODES = LAB ? LAB_NODES : CITY_NODES, EDGES = LAB ? LAB_EDGES : CITY_EDGES;   // 当前地图用哪套路网
 function segDist(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
@@ -747,6 +832,7 @@ function segDist(px, pz, ax, az, bx, bz) {
 }
 // 到路网的“距离”：负数 = 在路上
 function openDist(x, z) {
+  if (LAB) return labOpenDist(x, z);
   let m = Infinity;
   for (const k in NODES) { const [nx, nz, r] = NODES[k]; m = Math.min(m, Math.hypot(x - nx, z - nz) - r); }
   for (const [a, b, w] of EDGES) m = Math.min(m, segDist(x, z, NODES[a][0], NODES[a][1], NODES[b][0], NODES[b][1]) - w / 2);
@@ -771,7 +857,7 @@ const addBoxS = (x, y, z, w, h, d, kind, rot = 0) => sym(s => addBox(x, y, z * s
 const crateS = (x, z, size = 1.2, y = 0, rot = 0) => sym(s => crate(x, z * s, size, y, rot * s), z, rot);
 
 // ---- 地面、外围高墙 ----
-addBox(0, -1, ZC, MAP_W * 2 + 4, 1, MAP_D * 2 + 4, 'floor');
+addBox(0, -1, ZC, MAP_W * 2 + 4, 1, MAP_D * 2 + 4, LAB ? 'labFloor' : 'floor');
 addBox(0, 0, Z0 - 0.5, MAP_W * 2 + 2, 10, 1, 'wall');
 addBox(0, 0, Z1 + 0.5, MAP_W * 2 + 2, 10, 1, 'wall');
 addBox(-MAP_W - 0.5, 0, ZC, 1, 10, MAP_D * 2 + 2, 'wall');
@@ -790,6 +876,7 @@ const PHASES = [
   { n: 2000, min: 5, max: 11, hMin: 5, hMax: 9 },
   { n: 2600, min: 2.5, max: 6, hMin: 3, hMax: 6 },
 ];
+if (!LAB) {   // 城镇图：随机摆楼
 for (const ph of PHASES) {
   for (let t = 0; t < ph.n; t++) {
     const w = rr(ph.min, ph.max), d = rr(ph.min, ph.max);
@@ -810,6 +897,7 @@ for (const ph of PHASES) {
     placedRects.push({ cx, cz, w, d, c, s });
   }
 }
+}
 
 // ---- 油桶 ----
 const barrelGeo = new THREE.CylinderGeometry(0.38, 0.38, 1.0, 16);
@@ -823,13 +911,16 @@ function barrel(x, z, mat) {
 const barrelS = (x, z) => { const mat = pick(barrelMats); sym(s => barrel(x, z * s, mat), z); };
 
 // ---- 顶棚（隧道感）：南边盖在 B 大道，北边盖在 A 大道 ----
+if (!LAB) {
 for (const [p, q] of [['BL2', 'BL3'], ['AN2', 'AN3']]) {
   const [ax, az] = NODES[p], [bx, bz] = NODES[q];
   const len = Math.hypot(bx - ax, bz - az), rot = Math.atan2(-(bz - az), bx - ax);
   addBox((ax + bx) / 2, 4.2, (az + bz) / 2, len + 4, 0.4, 8, 'concrete', rot);
 }
+}
 
 // ---- 中路广场：花坛 + 树（正中） ----
+if (!LAB) {   // 城镇图：中路广场和中庭
 addBox(0, 0, 0, 3.2, 0.9, 3.2, 'concrete');
 addBox(0, 0.9, 0, 0.45, 2.6, 0.45, 'crate');
 {
@@ -859,6 +950,7 @@ addBox(0, 0.9, 0, 0.45, 2.6, 0.45, 'crate');
     deco(x, 0.95, z, 1.3, 0.22, 1.3, MAT.leaf);
   }
 }
+}
 
 // 沿 x 方向的楼梯：从 xStart 出发往 dir(±1) 方向逐级升高
 function stairsX(cz, xStart, dir, n, width, rise, run = 0.7) {
@@ -866,6 +958,7 @@ function stairsX(cz, xStart, dir, n, width, rise, run = 0.7) {
 }
 
 // ---- A 包点（西侧正中） ----
+if (!LAB) {
 siteMark('A', -27, 0);
 addBox(-38.5, 0, 0, 5, 2.4, 8, 'concrete');                // 高台 x -41..-36, z -4..4，顶 2.4
 stairsX(0, -31.8, -1, 6, 2, 0.4);                          // 东面楼梯，往西上
@@ -875,14 +968,17 @@ crateS(-27, 4, 2.4); crateS(-24.8, 4.6); crateS(-27, 4, 1.2, 2.4);
 crate(-23, 0, 1.2, 0, 0.4);
 addBoxS(-21, 0, 7, 0.6, 1.2, 4, 'concrete', 0.3);
 addBoxS(-32, 0, 8, 4, 1.1, 0.6, 'metal', -0.2);
+}
 
 // ---- B 包点（东侧正中） ----
+if (!LAB) {
 siteMark('B', 27, 0);
 house(34, 40, -3, 3, 3.2, [{ side: 'w', at: 0, w: 2.2 }, { side: 'n', at: 37, w: 2.2 }, { side: 's', at: 37, w: 2.2 }], 'plaster');
 addBoxS(24, 0, 5, 1.4, 6, 1.4, 'concrete');
 crateS(28, 7, 2.4, 0, 0.25); crateS(30.2, 8.2);
 crate(23, 0, 1.2, 0, -0.4);
 addBoxS(21, 0, 8, 0.6, 1.1, 4, 'metal', -0.25);
+}
 
 // ---- 两边出生点 ----
 function spawnPad(text, color, x, z, rot) {
@@ -898,13 +994,88 @@ function spawnPad(text, color, x, z, rot) {
   m.rotation.set(-Math.PI / 2, 0, rot); m.position.set(x, 0.03, z); m.receiveShadow = true;
   scene.add(m);
 }
+if (!LAB) {
 crate(-6, 54, 2.4); crate(-3.8, 54.6); crate(6, 62, 1.2, 0, 0.5);
 addBox(5, 0, 53, 4, 1.2, 0.6, 'concrete', 0.2);
 crate(5, -55, 2.4, 0, 0.3); crate(-6, -62, 1.2); crate(-7.2, -60.8, 1.2, 0, 0.6);
 addBox(-5, 0, -53, 0.6, 1.2, 4, 'concrete', -0.2);
+}
 spawnPad(T('进攻方出生点', 'ATTACKER SPAWN'), '#e8762c', 0, 61, 0);
 spawnPad(T('防守方出生点', 'DEFENDER SPAWN'), '#2c8fd8', 0, -61, Math.PI);
 const SPAWN_CLEAR = [[0, 58, 5], [0, -58, 5]];   // 出生点附近不放随机掩体
+// ---- 实验室图：把不在房间 / 走廊里的地方填成墙（0.5 米格子，合并成大块），盖天花板，加青色灯带和顶灯 ----
+function buildLab() {
+  const G = 0.5, NX = Math.round(MAP_W * 2 / G), NZ = Math.round((Z1 - Z0) / G);
+  const solid = new Uint8Array(NX * NZ);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) solid[j * NX + i] = labOpenDist(-MAP_W + (i + 0.5) * G, Z0 + (j + 0.5) * G) > 0 ? 1 : 0;
+  const walls = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    if (!solid[j * NX + i]) continue;
+    let w = 0; while (i + w < NX && solid[j * NX + i + w]) w++;
+    let h = 1;
+    grow: for (; j + h < NZ; h++) for (let k = 0; k < w; k++) if (!solid[(j + h) * NX + i + k]) break grow;
+    for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) solid[(j + a) * NX + i + k] = 0;
+    const W = w * G, D = h * G, x = -MAP_W + i * G + W / 2, z = Z0 + j * G + D / 2;
+    addBox(x, 0, z, W, LAB_CEIL, D, 'labWall');
+    walls.push([x, z, W, D]);
+  }
+  const unit = new THREE.BoxGeometry(1, 1, 1), M4 = new THREE.Matrix4();
+  // 墙脚和墙顶的青色灯带
+  const strip = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ color: 0x00f0ff }), walls.length * 2);
+  let n = 0;
+  for (const [x, z, W, D] of walls) for (const [y, hh] of [[0.14, 0.08], [LAB_CEIL - 0.35, 0.05]]) { M4.makeScale(W + 0.04, hh, D + 0.04).setPosition(x, y, z); strip.setMatrixAt(n++, M4); }
+  scene.add(strip);
+  // 天花板（不挡阳光，不然屋里全黑）+ 顶灯
+  const ceil = addBox(0, LAB_CEIL, ZC, MAP_W * 2 + 2, 0.4, Z1 - Z0 + 2, 'labCeil'); ceil.castShadow = false;
+  const pans = [];
+  for (const [x0, x1, z0, z1] of LAB_RECTS) {
+    const w = x1 - x0, d = z1 - z0; if (Math.min(w, d) < 2.5) continue;
+    const ax = w >= d, L = ax ? w : d, S = ax ? d : w, k = Math.max(1, Math.floor(L / 5)), rows = S > 10 ? [-S / 4, S / 4] : [0];
+    for (const off of rows) for (let i = 0; i < k; i++) {
+      const t = (i + 0.5) / k;
+      pans.push(ax ? [x0 + w * t, (z0 + z1) / 2 + off, 1] : [(x0 + x1) / 2 + off, z0 + d * t, 0]);
+    }
+  }
+  const lamp = new THREE.InstancedMesh(unit, new THREE.MeshBasicMaterial({ color: 0xeaffff }), pans.length);
+  pans.forEach(([x, z, ax], i) => { M4.makeScale(ax ? 2.4 : 0.5, 0.04, ax ? 0.5 : 2.4).setPosition(x, LAB_CEIL - 0.02, z); lamp.setMatrixAt(i, M4); });
+  scene.add(lamp);
+  siteMark('A', -31, -4); siteMark('B', 31, 6);
+  // 室内的光：天空换成浅色，太阳弱一点，环境光亮一点
+  scene.background = new THREE.Color(0xe8f3f5); scene.fog = new THREE.Fog(0xe8f3f5, 45, 150);
+  sun.intensity = 1.5; scene.add(new THREE.HemisphereLight(0xffffff, 0xbfd6da, 0.75));
+}
+// 实验室图的掩体：先摆手工设计的，再在房间里随机补一些；都避开机器人走的路线
+function labBox(x, z, w, d, h, rot = 0) {
+  const r = Math.max(w, d) / 2;
+  for (const [a, b] of EDGES) if (segDist(x, z, NODES[a][0], NODES[a][1], NODES[b][0], NODES[b][1]) < r + 0.9) return false;
+  for (const k in NODES) if (Math.hypot(x - NODES[k][0], z - NODES[k][1]) < r + 1.2) return false;
+  if (!rectOk(x, z, w, d, rot, 0.6, -99, -0.6)) return false;
+  const n0 = colliders.length;
+  addBox(x, 0, z, w, h, d, h >= LAB_CEIL - 0.1 ? 'labPillar' : 'labCover', rot);
+  for (let i = n0; i < colliders.length; i++) markCollider(colliders[i]);
+  return true;
+}
+function labCover() {
+  const L = [
+    [-36, -9, 2.4, 2.4, 1.3, 0], [-38.5, 2, 1.2, 1.2, 2.4, 0.2], [-25, -12, 3, 0.7, 1.2, 0.35], [-40, -12, 1.2, 1.2, LAB_CEIL, 0],
+    [-27, 3.5, 1.2, 1.2, 1.2, 0.5], [-35.5, 4, 3.5, 0.5, 2.2, -0.6],
+    [36, 12, 2.4, 2.4, 1.3, 0], [25, -2, 3, 0.7, 1.2, -0.4], [39, 2, 1.2, 1.2, 2.4, 0.3], [40, 14, 1.2, 1.2, LAB_CEIL, 0], [27, 12, 3.5, 0.5, 2.2, 0.5],
+    [4.5, -4.5, 1.6, 1.6, 1.1, 0.785], [-5, 5, 1.2, 1.2, LAB_CEIL, 0], [5.5, 6, 1.2, 1.2, LAB_CEIL, 0],
+    [-7, 27, 2.4, 1.2, 1.2, 0], [4, 20, 1.2, 1.2, 1.2, 0.3],
+    [9, -31, 2.4, 2.4, 1.3, 0], [-3, -24, 1.5, 0.6, 1.2, 0], [10, -24, 1.2, 1.2, LAB_CEIL, 0],
+    [20, 30, 1.2, 1.2, 1.2, 0.4], [-24.5, 9, 1.2, 2.4, 1.2, 0], [-19.5, -16, 1.2, 1.2, 1.2, 0], [32, -55, 2.4, 1.2, 1.2, 0],
+    [-8, 61, 2.4, 1.2, 1.2, 0], [8, 52.5, 1.2, 1.2, 1.2, 0.5], [8, -61, 2.4, 1.2, 1.2, 0], [-8, -52.5, 1.2, 1.2, 1.2, -0.5],
+  ];
+  for (const [x, z, w, d, h, r] of L) labBox(x, z, w, d, h, r);
+  let n = 0;
+  for (let t = 0; t < 3000 && n < 36; t++) {
+    const x = rr(-MAP_W, MAP_W), z = rr(Z0, Z1);
+    if (openAt(x, z) > -2) continue;
+    const big = rnd() < 0.3, w = big ? 2.4 : rr(1, 2.6), d = big ? 1.2 : rr(0.6, 1.2), h = rnd() < 0.15 ? LAB_CEIL : big ? 1.3 : rr(1, 1.4);
+    if (labBox(x, z, w, d, h, rnd() < 0.5 ? 0 : rr(-0.8, 0.8))) n++;
+  }
+}
+if (LAB) buildLab();   // 实验室图：房间、走廊、墙、天花板
 
 // ---- 用掩体塞满楼与楼之间的空地；宽敞的路上也零星放一些 ----
 const occ = new Uint8Array(GW * GD);
@@ -917,7 +1088,7 @@ function markCollider(b) {
     if (Math.abs(lx) <= b.hw + 0.05 && Math.abs(lz) <= b.hd + 0.05) occ[j * GW + i] = 1;
   }
 }
-colliders.forEach(b => { if (b.maxY > 0.1) markCollider(b); });
+colliders.forEach(b => { if (b.maxY > 0.1 && b.minY < 3) markCollider(b); });   // 天花板不算占地
 function cellOcc(x, z) {
   const i = Math.round((x + MAP_W) / GRID), j = Math.round((z - Z0) / GRID);
   if (i < 0 || j < 0 || i >= GW || j >= GD) return true;
@@ -953,6 +1124,7 @@ function tryCover(x, z, pad, lo, hi) {
   return true;
 }
 // 1) 路网以外的大块空地：先放小棚屋 / 矮房
+if (!LAB) {   // 城镇图：空地塞小屋和掩体
 for (let t = 0; t < 6000; t++) {
   const x = rr(-MAP_W, MAP_W), z = rr(Z0, Z1);
   if (openAt(x, z) < 2.0 || cellOcc(x, z)) continue;
@@ -975,6 +1147,8 @@ for (let t = 0; t < 4000 && onRoad < 44; t++) {
   if (openAt(x, z) > -2.4) continue;
   if (tryCover(x, z, 3.0, -99, -1.6)) onRoad++;
 }
+}
+if (LAB) labCover();   // 实验室图：房间里摆掩体
 
 // 窗户实例
 const winInst = new THREE.InstancedMesh(winGeo, MAT.glass, winMats.length);
@@ -4280,7 +4454,7 @@ resetBots();
 // ================= 装包 / 拆包 =================
 // 进攻方带包，到 A / B 包点按住 4 装包（3 秒），40 秒后爆炸；防守方在包旁按住 4 拆包（5 秒）。
 // 带包的人死了包会掉在地上，进攻方走过去自动捡起。炸了算进攻方赢一局，拆了算防守方赢一局，5 秒后重新发包。
-const SITES = [new V3(-27, 0, 0), new V3(27, 0, 0)], SITE_R = 5;
+const SITES = LAB ? [new V3(-31, 0, -4), new V3(31, 0, 6)] : [new V3(-27, 0, 0), new V3(27, 0, 0)], SITE_R = 5;
 const PLANT_T = 3, DEFUSE_T = 5, FUSE_T = 40;
 const bomb = { state: 'idle', holder: null, pos: new V3(), t: 0, prog: 0, progT: -9, dprog: 0, dprogT: -9, resetT: 0.5, beepT: 0, fetcher: null, fetchT: 0 };
 let ourBomb = 0, theirBomb = 0;
@@ -5789,7 +5963,7 @@ async function netHostRoom(code) {
     saveState();
   });
   peer.on('connection', conn => {
-    conn.on('open', () => { NET.conns.set(conn.peer, conn); send(conn, { t: 'roster', r: NET.roster }); });
+    conn.on('open', () => { NET.conns.set(conn.peer, conn); send(conn, { t: 'roster', r: NET.roster, map: MAP_ID }); });
     conn.on('data', m => netHandle(m, conn));
     conn.on('close', () => hostDrop(conn.peer));
     conn.on('error', () => hostDrop(conn.peer));
@@ -5812,13 +5986,13 @@ function hostAssign(id, name, tm) {
     r[t][k] = { id, name };
     if (!had) chatSys(esc(name) + T(' 进入了房间', ' joined', ' ist beigetreten'), true);
   }
-  applyRoster(); netBcast({ t: 'roster', r });
+  applyRoster(); netBcast({ t: 'roster', r, map: MAP_ID });
 }
 function hostDrop(id) {
   if (!NET.conns.has(id)) return;
   NET.conns.delete(id);
   for (const t of ['T', 'CT']) { const k = NET.roster[t].findIndex(e => e && e.id === id); if (k >= 0) { chatSys(esc(NET.roster[t][k].name) + T(' 离开了', ' left', ' ist gegangen'), true); NET.roster[t][k] = null; } }
-  applyRoster(); netBcast({ t: 'roster', r: NET.roster });
+  applyRoster(); netBcast({ t: 'roster', r: NET.roster, map: MAP_ID });
 }
 
 // ---- 朋友：输房间号加入 ----
@@ -5897,7 +6071,7 @@ function netHandle(m, conn) {
     return;
   }
   // 朋友收到房主发来的（房主自己发给自己也走这里）
-  if (m.t === 'roster') { NET.roster = m.r; applyRoster(); }
+  if (m.t === 'roster') { if (m.map && m.map !== MAP_ID && (m.map === 'lab' || m.map === 'city')) { switchMap(m.map); return; } NET.roster = m.r; applyRoster(); }
   else if (m.t === 'skins' && m.s && typeof m.s === 'object') { NET.skins = {}; for (const k in m.s) if (skinOk(m.s[k])) NET.skins[k] = m.s[k]; netSkinsApply(); }
   else if (m.t === 'snap' && NET.client) netApplySnap(m);
   else if (m.t === 'dmg') { const fb = Array.isArray(m.from) ? slotBot(m.from[0], m.from[1]) : null; damagePlayer(+m.dmg || 0, fb && fb !== 'me' ? fb : { name: '?', pos: pos.clone() }); }
@@ -6118,8 +6292,27 @@ function voiceAnswer(c) {   // 队友开麦后打过来：只收声音
 }
 addEventListener('keydown', e => { if (e.code === 'KeyB' && !e.repeat && document.activeElement?.tagName !== 'INPUT') voiceToggle(); });
 
+// ---- 换地图：地图是开页面时搭好的，所以换图要刷新一次；在联机房间里刷新后会自动回到房间 ----
+function switchMap(id) {
+  if (window.__mapSwitch) return;
+  window.__mapSwitch = true;
+  try { localStorage.setItem('mapId', id); } catch {}
+  try { sessionStorage.setItem('fpsSave', JSON.stringify({ v: 1, started: false, net: NET.want || null })); } catch {}
+  const u = new URL(location.href); u.searchParams.delete('map'); location.replace(u.href);
+}
+function mapPickDraw() {
+  for (const b of document.querySelectorAll('#mapPick [data-map]')) b.classList.toggle('on', b.dataset.map === MAP_ID);
+  $('mapHint').textContent = NET.client ? T('联机时用房主选的地图', 'Online: the host picks the map', 'Online: der Host wählt die Karte') : '';
+}
+for (const b of document.querySelectorAll('#mapPick [data-map]')) b.addEventListener('click', e => {
+  e.stopPropagation();
+  if (b.dataset.map === MAP_ID || NET.client) { mapPickDraw(); return; }
+  switchMap(b.dataset.map);
+});
+mapPickDraw();
 // ---- 刷新不用重开：每秒存一次进度（只存在这个标签页里），刷新后接着玩，联机的话自动回到房间 ----
 function saveState() {
+  if (window.__mapSwitch) return;   // 正在换地图：不存进度（换了图位置就不对了）
   if (!window.__started && !NET.want) return;
   try {
     if (cur === 'gun' && hasGun) { GS[gunId].ammo = ammo; GS[gunId].reserve = reserve; }
@@ -6813,7 +7006,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207212917';
+window.__BUILD = '20261207213441';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
