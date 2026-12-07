@@ -4301,8 +4301,8 @@ const boomMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.M
 boomMesh.visible = false; scene.add(boomMesh);
 let boomT = 0;
 const bombTipEl = document.createElement('div');
-bombTipEl.style.cssText = 'position:absolute;left:50%;top:54px;transform:translateX(-50%);font-size:14px;font-weight:700;color:#ffcf6b;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none';
-document.body.appendChild(bombTipEl);
+bombTipEl.style.cssText = 'position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:14px;font-weight:700;color:var(--la,#00ffff);text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none;padding:3px 12px;border-radius:7px;background:rgba(8,14,20,.6);border:1px solid color-mix(in srgb,var(--la,#00ffff) 45%,transparent)';
+$('hud').appendChild(bombTipEl);   // 放在游戏画面里：回到大厅时跟着一起隐藏
 const siteName = i => i === 0 ? 'A' : 'B';
 
 function resetBomb() {
@@ -4460,7 +4460,8 @@ function updateBomb(dt, active) {
     else if (!playerAtk() && !playerDead && pos.distanceTo(bomb.pos) < 1.8) tip += ' · ' + T('按住 4 拆包', 'hold 4 to defuse');
     else if (!playerAtk()) tip += ' · ' + T('快去拆包！', 'go defuse it!');
   }
-  bombTipEl.textContent = tip;
+  bombTipEl.textContent = tip; bombTipEl.style.display = tip ? '' : 'none';
+  { const s = $('safeTip'), sc = $('score'), under = s.textContent ? s.offsetTop + s.offsetHeight : sc.offsetTop + sc.offsetHeight; bombTipEl.style.top = (under + 5) + 'px'; }   // 放在比分 / 安全区提示下面，不叠在一起
 }
 
 // ================= 技能：大招（X）/ 小技能（V）/ 道具（G），开局每类选一个 =================
@@ -6812,7 +6813,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207212440';
+window.__BUILD = '20261207212917';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
