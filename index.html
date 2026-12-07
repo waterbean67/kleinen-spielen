@@ -39,8 +39,9 @@
   #feed .item.bad{background:rgba(130,0,0,.55)}
   #feed .w{color:#ffd27a} #feed .hs{color:#ff6b5b;font-weight:700}
   #feed .ally, #score .ally{color:#5fe07f;font-weight:700} #feed .enemy, #score .enemy{color:#ff5a4a;font-weight:700}
-  #score{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}
-  #safeTip{position:absolute;left:50%;top:34px;transform:translateX(-50%);font-size:12px;color:#9fe0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
+  #score{position:absolute;left:50%;top:8px;transform:translateX(-50%);font-size:14px;font-weight:700;text-shadow:0 1px 2px #000;padding:4px 14px;border-radius:8px;background:rgba(8,14,20,.55);border:1px solid color-mix(in srgb,var(--la,#0ff) 45%,transparent);max-width:92vw;text-align:center;line-height:1.45}
+  #safeTip{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--la,#00ffff);text-shadow:0 1px 2px #000;white-space:nowrap;padding:2px 10px;border-radius:6px;background:rgba(8,14,20,.55)}
+  #safeTip:empty{display:none}
   #scopeOv{position:absolute;inset:0;display:none;background:radial-gradient(circle at 50% 50%, transparent 0, transparent 41vmin, rgba(0,0,0,.75) 41.6vmin, #000 43vmin)}
   #scopeOv::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px;background:rgba(0,0,0,.9)}
   #scopeOv::after{content:'';position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:rgba(0,0,0,.9)}
@@ -5681,6 +5682,7 @@ function updateBots(dt) {
   safeRing.material.color.setHex(team === 'T' ? 0xffa040 : 0x4fb3ff);
   safeTipEl.textContent = playerDead ? '' : playerSafe() ? T('安全区：敌人不会进来，也不会朝你开火', "Safe zone: enemies won't come in or shoot at you") :
     inPlayerSpawn(pos.x, pos.z) ? T('你在安全区里开了枪，3 秒内敌人能打你', 'You fired in the safe zone, so enemies can shoot you for 3 s') : '';
+  safeTipEl.style.top = (scoreEl.offsetTop + scoreEl.offsetHeight + 4) + 'px';   // 比分换行时提示跟着往下挪，不叠在一起
   const aliveA = bots.filter(b => b.side === 'ally' && b.alive).length + (playerDead ? 0 : 1);
   const aliveE = bots.filter(b => b.side === 'enemy' && b.alive).length;
   scoreEl.innerHTML = T(
@@ -6810,7 +6812,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207212225';
+window.__BUILD = '20261207212440';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
