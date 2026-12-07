@@ -325,7 +325,7 @@
         <div id="touchOpts">
           <div class="lbl" style="margin-top:14px"><span data-en="Swipe sensitivity" data-de="Wisch-Empfindlichkeit">滑屏灵敏度</span> <b id="tsVal"></b></div>
           <input type="range" id="optTouchSens" min="0.3" max="5" step="0.1" style="width:280px;accent-color:#ffb400">
-          <div class="opts" style="margin-top:8px"><button id="optGyro"></button><button id="optInvY"></button><button id="optInvX"></button></div>
+          <div class="opts" style="margin-top:8px"><button id="optGyro"></button><button id="optInvY"></button><button id="optInvX"></button><button id="optSwap"></button></div>
           <div class="lbl" style="margin-top:10px"><span data-en="Gyro sensitivity" data-de="Gyro-Empfindlichkeit">体感灵敏度</span> <b id="gsVal"></b></div>
           <input type="range" id="optGyroSens" min="0.2" max="4" step="0.1" style="width:280px;accent-color:#ffb400">
         </div>
@@ -1340,6 +1340,8 @@ function updateOpts() {
     $('optInvY').classList.toggle('on', !!tc.invY);
     $('optInvX').textContent = T('体感左右反转：', 'Gyro invert left/right: ', 'Gyro links/rechts umkehren: ') + (tc.invX ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
     $('optInvX').classList.toggle('on', !!tc.invX);
+    $('optSwap').textContent = T('体感左右↔上下对调：', 'Gyro swap left/right ↔ up/down: ', 'Gyro links/rechts ↔ oben/unten tauschen: ') + (tc.swap ? T('开', 'ON', 'AN') : T('关', 'OFF', 'AUS'));
+    $('optSwap').classList.toggle('on', !!tc.swap);
   }
   const al = window.__getAssist?.() ?? 2;   // 辅助瞄准：电脑和手机都有
   $('optAssist').textContent = T('辅助瞄准：', 'Aim assist: ', 'Zielhilfe: ') + [T('关', 'OFF', 'AUS'), T('弱', 'WEAK', 'SCHWACH'), T('中', 'MEDIUM', 'MITTEL'), T('强', 'STRONG', 'STARK')][al];
@@ -1353,6 +1355,7 @@ if (window.__tcfg) {
   $('optTouchSens').addEventListener('input', e => { tc.sens = +e.target.value; window.__tcfgSave(); $('tsVal').textContent = tc.sens.toFixed(1); });
   $('optInvY').addEventListener('click', e => { e.stopPropagation(); tc.invY = !tc.invY; window.__tcfgSave(); updateOpts(); });
   $('optInvX').addEventListener('click', e => { e.stopPropagation(); tc.invX = !tc.invX; window.__tcfgSave(); updateOpts(); });
+  $('optSwap').addEventListener('click', e => { e.stopPropagation(); tc.swap = !tc.swap; window.__tcfgSave(); updateOpts(); });   // 左右转变成上下转时打开
   $('optGyroSens').addEventListener('input', e => { tc.gyroSens = +e.target.value; window.__tcfgSave(); $('gsVal').textContent = tc.gyroSens.toFixed(1); });
   $('optGyro').addEventListener('click', e => { e.stopPropagation(); tc.gyro = tc.gyro ? 0 : 2; if (tc.gyro) window.__gyroAsk(); window.__tcfgSave(); updateOpts(); });
 }
@@ -6182,6 +6185,7 @@ loop();
     const sl = Math.hypot(...srh) || 1;
     const k = 7.94 * tcfg.gyroSens * dt;   // 手机转 1° ≈ 视角转 1°（1 像素 ≈ 0.126°）
     let dx = -dot(w, u) * k, dy = dot(w, srh) / sl * k;   // 左右 = 绕「天上」转；上下 = 绕屏幕「右」转（方向按真机反馈）
+    if (tcfg.swap) { const t = dx; dx = dy; dy = t; }   // 设置里的「左右↔上下对调」：有的手机方向报错，自己调
     if (tcfg.invY) dy = -dy;   // 设置里可以自己反转
     if (tcfg.invX) dx = -dx;
     if (Math.abs(dx) + Math.abs(dy) < 0.03) return;   // 手稳着时的微小抖动不算
@@ -6356,7 +6360,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207202118';
+window.__BUILD = '20261207202339';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
