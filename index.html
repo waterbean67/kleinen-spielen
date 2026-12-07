@@ -334,7 +334,8 @@
         <div class="lbl" style="margin-top:14px" data-en="Keys · click one, then press the new key" data-de="Tasten · anklicken, dann neue Taste drücken">按键 · 点一下，再按新的键</div>
         <div id="keyBinds"></div>
         <div class="opts" style="margin-top:8px"><button id="kbReset"></button><button id="optLayout"></button></div>
-        <div class="hint" id="verTag" style="margin-top:14px;opacity:.6"></div>
+        <div class="opts" style="margin-top:14px"><button id="optUpdate"></button></div>
+        <div class="hint" id="verTag" style="margin-top:8px;opacity:.6"></div>
       </section>
       <section data-pane="lang">
         <h2>语言 · Language · Sprachen</h2>
@@ -1352,7 +1353,22 @@ function updateOpts() {
   renderBinds(); renderLoadout();
   const bv = window.__BUILD || '';   // 网站版才有：yyyyMMddHHmmss（UTC）
   $('verTag').textContent = T('版本：', 'Version: ', 'Version: ') + (bv ? new Date(Date.UTC(+bv.slice(0, 4), +bv.slice(4, 6) - 1, +bv.slice(6, 8), +bv.slice(8, 10), +bv.slice(10, 12))).toLocaleString() : T('本地', 'local', 'lokal'));
+  $('optUpdate').textContent = T('一键更新', 'Update now', 'Jetzt aktualisieren');
 }
+// 一键更新：看网站上有没有新版本；有就清掉手机里存的旧文件，重新打开最新版
+$('optUpdate').addEventListener('click', async e => {
+  e.stopPropagation();
+  const b = $('optUpdate'), say = t => { b.textContent = t; setTimeout(() => { b.textContent = T('一键更新', 'Update now', 'Jetzt aktualisieren'); }, 2500); };
+  if (location.protocol === 'file:') { say(T('这是压缩包里的版本，请重新下载压缩包', 'This is the offline copy, download the zip again', 'Offline-Version, ZIP neu herunterladen')); return; }
+  b.textContent = T('正在检查…', 'Checking…', 'Prüfe…');
+  let latest = '';
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); latest = (await r.json()).v || ''; } catch {}
+  if (latest && latest === window.__BUILD) { say(T('已经是最新版了', 'Already up to date', 'Bereits aktuell')); return; }
+  b.textContent = T('正在更新…', 'Updating…', 'Aktualisiere…');
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.update(); } catch {}
+  location.replace(location.pathname + '?u=' + Date.now());
+});
 if (window.__tcfg) {
   const tc = window.__tcfg;
   $('optTouchSens').addEventListener('input', e => { tc.sens = +e.target.value; window.__tcfgSave(); $('tsVal').textContent = tc.sens.toFixed(1); });
@@ -6399,7 +6415,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207204319';
+window.__BUILD = '20261207204444';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
