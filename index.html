@@ -6107,9 +6107,142 @@ function loadPeerJS() {
   }), 10000)));
 }
 const send = (conn, m) => { try { if (conn && conn.open) conn.send(m); } catch {} };
-function netBcast(m) { for (const c of NET.conns.values()) send(c, m); }
+function netBcast(m) {
+  let rl = null;
+  for (const c of NET.conns.values()) if (c.relay) { if (c.open) (rl ||= new Set()).add(c.link); } else send(c, m);
+  if (rl) { const s = JSON.stringify({ f: NET.myId, d: m }); for (const L of rl) L.pub(RL_PFX + NET.code + '/a', s); }   // 走备用线路的人：一条广播大家都收到
+}
 function sendTo(id, m) { if (id === NET.myId) netHandle(m, null); else if (NET.host) send(NET.conns.get(id), m); }
 const sendHost = m => send(NET.hostConn, m);
+
+// ---- 备用线路：联机服务器被挡、或两台设备直连不通时，消息改走公共消息服务器转发（MQTT，不用账号） ----
+const RELAY_URLS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const RL_PFX = 'xyx-fps-r1/';
+const FORCE_RELAY = new URLSearchParams(location.search).has("relay");   // 测试用：只走备用线路
+const RELAY = { links: [], conns: new Map(), tick: 0, code: '', role: '' };
+window.RELAY = RELAY;
+function mqttLink(url, onMsg, onUp) {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const L = { url, up: false, dead: false, ws: null };
+  const u16 = n => [n >> 8 & 255, n & 255];
+  const strB = s => { const b = enc.encode(s); return [...u16(b.length), ...b]; };
+  const pkt = (b0, body) => { let n = body.length; const h = [b0]; do { let x = n % 128; n = Math.floor(n / 128); if (n) x |= 128; h.push(x); } while (n); const o = new Uint8Array(h.length + body.length); o.set(h); o.set(body, h.length); return o; };
+  const raw = a => { try { if (L.ws && L.ws.readyState === 1) L.ws.send(a); } catch {} };
+  let pid = 1, buf = new Uint8Array(0), ping = 0;
+  L.sub = t => raw(pkt(0x82, new Uint8Array([...u16(pid++), ...strB(t), 0])));
+  L.pub = (t, s) => { if (!L.up) return; const tb = new Uint8Array(strB(t)), pb = enc.encode(s), body = new Uint8Array(tb.length + pb.length); body.set(tb); body.set(pb, tb.length); raw(pkt(0x30, body)); };
+  L.close = () => { if (L.dead) return; L.dead = true; L.up = false; clearInterval(ping); raw(new Uint8Array([0xe0, 0])); try { L.ws.close(); } catch {} };
+  try { L.ws = new WebSocket(url, 'mqtt'); } catch { L.dead = true; return L; }
+  L.ws.binaryType = 'arraybuffer';
+  L.ws.onopen = () => {
+    raw(pkt(0x10, new Uint8Array([...strB('MQTT'), 4, 2, 0, 60, ...strB('xyx' + Math.random().toString(36).slice(2, 12))])));
+    ping = setInterval(() => raw(new Uint8Array([0xc0, 0])), 25000);
+  };
+  L.ws.onmessage = e => {
+    const d = new Uint8Array(e.data), nb = new Uint8Array(buf.length + d.length); nb.set(buf); nb.set(d, buf.length); buf = nb;
+    while (buf.length >= 2) {
+      let n = 0, mul = 1, i = 1, b;
+      do { if (i >= buf.length) return; b = buf[i++]; n += (b & 127) * mul; mul *= 128; } while (b & 128);
+      if (buf.length < i + n) return;
+      const typ = buf[0] >> 4, q = buf[0] >> 1 & 3, body = buf.subarray(i, i + n);
+      if (typ === 2) { if (body[1] === 0) { L.up = true; onUp(L); } else L.close(); }
+      else if (typ === 3) { const tl = body[0] << 8 | body[1]; try { onMsg(L, dec.decode(body.subarray(2 + tl + (q ? 2 : 0)))); } catch {} }
+      buf = buf.slice(i + n);
+    }
+  };
+  L.ws.onclose = L.ws.onerror = () => { L.dead = true; L.up = false; clearInterval(ping); };
+  return L;
+}
+function relayConn(link, topic, peerId) {   // 假装成一条点对点连接，别的代码不用改
+  const h = {};
+  const c = { peer: peerId, open: false, relay: true, link, last: performance.now(),
+    on(ev, f) { (h[ev] ||= []).push(f); return c; },
+    emit(ev, x) { for (const f of h[ev] || []) f(x); },
+    send(m) { link.pub(topic, JSON.stringify({ f: NET.myId, d: m })); },
+    close() { if (!c.open) return; c.open = false; link.pub(topic, JSON.stringify({ f: NET.myId, k: 'bye' })); c.emit('close'); } };
+  return c;
+}
+function relayStop(delay = 0) {
+  const ls = RELAY.links; clearInterval(RELAY.tick);
+  Object.assign(RELAY, { links: [], conns: new Map(), tick: 0, code: '', role: '' });
+  setTimeout(() => { for (const L of ls) L.close(); }, delay);
+}
+const relayParse = s => { try { const o = JSON.parse(s); return o && typeof o.f === 'string' ? o : null; } catch { return null; } };
+// 房主：开房时同时挂在备用线路上，朋友从哪条线来都接
+function relayHost(code, tok) {
+  relayStop();
+  RELAY.code = code; RELAY.role = 'host';
+  const inbox = RL_PFX + code + '/h', all = RL_PFX + code + '/a', box = id => RL_PFX + code + '/c/' + id;
+  RELAY.links = RELAY_URLS.map(u => mqttLink(u, (L, s) => {
+    const o = relayParse(s);
+    if (!o || RELAY.code !== code || !o.f.startsWith('r-') || o.f.length > 20) return;
+    let c = RELAY.conns.get(o.f);
+    if (o.k === 'hi') {
+      if (!NET.on || !NET.host) return;
+      if (!c || !c.open) {
+        c = relayConn(L, box(o.f), o.f); RELAY.conns.set(o.f, c);
+        hostWire(c);
+        c.link.pub(box(o.f), JSON.stringify({ f: NET.myId, k: 'ok' }));
+        c.open = true; c.emit('open');
+      } else c.link.pub(box(o.f), JSON.stringify({ f: NET.myId, k: 'ok' }));
+      c.last = performance.now();
+      return;
+    }
+    if (!c || !c.open || L !== c.link) return;
+    c.last = performance.now();
+    if (o.k === 'bye') { c.open = false; RELAY.conns.delete(o.f); c.emit('close'); }
+    else if (o.d) c.emit('data', o.d);
+  }, L => { L.sub(inbox); if (NET.tok === tok && !NET.on) hostOpen(code); }));
+  RELAY.tick = setInterval(() => {
+    const now = performance.now();
+    for (const L of RELAY.links) if (L.up) L.pub(all, JSON.stringify({ f: NET.myId, k: 'ping' }));
+    for (const [id, c] of RELAY.conns) if (now - c.last > 12000) { RELAY.conns.delete(id); if (c.open) { c.open = false; c.emit('close'); } }
+  }, 2000);
+}
+// 朋友：从备用线路找房主
+function relayJoin(code, tok) {
+  if (NET.on || NET.tok !== tok || (RELAY.role === 'client' && RELAY.code === code)) return;
+  relayStop();
+  RELAY.code = code; RELAY.role = 'client';
+  netStatus(T('直连没成功，正在走备用线路连接房主…', 'Direct connection failed, trying the backup route…', 'Direktverbindung fehlgeschlagen, versuche Ersatzweg…'));
+  const me = 'r-' + Math.random().toString(36).slice(2, 12);
+  const hostT = RL_PFX + code + '/h', hostId = PEER_PFX + code, t0 = performance.now();
+  let c = null;
+  RELAY.links = RELAY_URLS.map(u => mqttLink(u, (L, s) => {
+    const o = relayParse(s);
+    if (!o || RELAY.code !== code || RELAY.role !== 'client' || o.f !== hostId) return;
+    if (!c) {
+      if (o.k !== 'ok' || NET.on || NET.tok !== tok) return;
+      c = relayConn(L, hostT, hostId);
+      for (const x of RELAY.links) if (x !== L) x.close();
+      RELAY.links = [L];
+      const p = NET.peer; NET.peer = null; try { p && p.destroy(); } catch {}   // 点对点那条不要了
+      NET.myId = me;
+      c.on('data', m => netHandle(m, c));
+      c.on('close', () => { if (NET.hostConn === c) { relayStop(); netLost(code); } });
+      c.open = true; joinOpen(c, code);
+      return;
+    }
+    if (L !== c.link || !c.open) return;
+    c.last = performance.now();
+    if (o.k === 'bye') { c.open = false; c.emit('close'); }
+    else if (o.d) c.emit('data', o.d);
+  }, L => { L.sub(RL_PFX + code + '/c/' + me); L.sub(RL_PFX + code + '/a'); L.pub(hostT, JSON.stringify({ f: me, k: 'hi' })); }));
+  RELAY.tick = setInterval(() => {
+    if (RELAY.code !== code) return;
+    const now = performance.now();
+    if (!c) {
+      for (const L of RELAY.links) if (L.up) L.pub(hostT, JSON.stringify({ f: me, k: 'hi' }));
+      if (now - t0 > 20000 && !NET.on) {
+        const anyUp = RELAY.links.some(L => L.up);
+        relayStop();
+        netStatus(anyUp ? T('找不到这个房间：检查房间号，或者让房主重新开一次房间', 'Room not found: check the code, or ask the host to create the room again', 'Raum nicht gefunden: Code prüfen oder Host soll den Raum neu erstellen') : NET_SRV_FAIL);
+      }
+      return;
+    }
+    if (c.open) { c.link.pub(hostT, JSON.stringify({ f: me, k: 'ping' })); if (now - c.last > 12000) { c.open = false; c.emit('close'); } }
+  }, 1500);
+}
 
 // ---- 位置对应：全场 10 个位置（进攻方 0~4、防守方 0~4）↔ 我这边的电脑人 ----
 function slotBot(tm, k) {
@@ -6154,31 +6287,42 @@ const NET_P2P_FAIL = T('找到房间了，但两台设备之间打不通（手�
 async function netHostRoom(code) {
   if (NET.on) return;
   netStatus(T('连接中…', 'Connecting…', 'Verbinde…'));
-  try { await loadPeerJS(); } catch { netStatus(T('联机组件下载失败，检查网络后再试', 'Could not load the online module, check your connection', 'Online-Modul nicht geladen, Verbindung prüfen')); return; }
   code = code || Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
+  const tok = NET.tok = {};
+  relayHost(code, tok);   // 备用线路同时挂上，哪条先通就先开房
+  setTimeout(() => { if (NET.tok === tok && !NET.on) netStatus(NET_SRV_FAIL); }, 12000);   // 12 秒两条线都没通
+  if (FORCE_RELAY) return;
+  try { await loadPeerJS(); } catch { return; }   // 组件下不来也没关系，备用线路照样能开房
+  if (NET.tok === tok) hostPeer(code, tok);
+}
+function hostPeer(code, tok) {
   const peer = new Peer(PEER_PFX + code, PEER_OPTS);
-  setTimeout(() => { if (NET.peer === peer && !NET.on) netStatus(NET_SRV_FAIL); }, 12000);   // 12 秒还没连上服务器
   NET.peer = peer;
-  peer.on('open', id => {
-    Object.assign(NET, { on: true, host: true, client: false, myId: id, code, retry: 0, want: { host: true, code } });
-    NET.roster = { T: Array(SLOTS).fill(null), CT: Array(SLOTS).fill(null) };
-    mySlot = 0; hostAssign(id, NET.name, team);
-    netStatus(T(`房间号 <b>${code}</b> · 发给朋友，手机电脑都能进`, `Room code <b>${code}</b> · send it to your friends (phone or computer)`, `Raumcode <b>${code}</b> · an Freunde schicken (Handy oder PC)`));
-    chatSys(T('房间开好了', 'Room created', 'Raum erstellt'));
-    saveState();
-  });
-  peer.on('connection', conn => {
-    conn.on('open', () => { NET.conns.set(conn.peer, conn); send(conn, { t: 'roster', r: NET.roster, map: MAP_ID }); });
-    conn.on('data', m => netHandle(m, conn));
-    conn.on('close', () => hostDrop(conn.peer));
-    conn.on('error', () => hostDrop(conn.peer));
-  });
+  peer.on('open', () => { if (NET.tok === tok) hostOpen(code); });
+  peer.on('connection', conn => hostWire(conn));
   peer.on('call', voiceAnswer);
   peer.on('error', err => {
-    if (err.type === 'browser-incompatible') { netStatus(NOT_HERE); return; }
-    if (err.type === 'unavailable-id' && NET.retry++ < 15) { peer.destroy(); setTimeout(() => { if (NET.peer === peer) { NET.peer = null; netHostRoom(code); } }, 2000); netStatus(T('正在找回原来的房间…', 'Restoring your room…', 'Stelle deinen Raum wieder her…')); return; }   // 刷新后旧房间号还被占着，等一会儿
-    if (!NET.on) netStatus(T('开房失败：', 'Could not create room: ', 'Raum fehlgeschlagen: ') + err.type);
+    if (NET.peer !== peer) return;
+    if (err.type === 'browser-incompatible') { if (!NET.on) netStatus(NOT_HERE); return; }
+    if (err.type === 'unavailable-id' && NET.retry++ < 15) { peer.destroy(); setTimeout(() => { if (NET.peer === peer && NET.tok === tok) hostPeer(code, tok); }, 2000); if (!NET.on) netStatus(T('正在找回原来的房间…', 'Restoring your room…', 'Stelle deinen Raum wieder her…')); return; }   // 刷新后旧房间号还被占着，等一会儿
+    if (!NET.on && err.type !== 'network' && err.type !== 'server-error' && err.type !== 'socket-error') netStatus(T('开房失败：', 'Could not create room: ', 'Raum fehlgeschlagen: ') + err.type);
   });
+}
+function hostOpen(code) {
+  if (NET.on) return;
+  const id = PEER_PFX + code;
+  Object.assign(NET, { on: true, host: true, client: false, myId: id, code, retry: 0, want: { host: true, code } });
+  NET.roster = { T: Array(SLOTS).fill(null), CT: Array(SLOTS).fill(null) };
+  mySlot = 0; hostAssign(id, NET.name, team);
+  netStatus(T(`房间号 <b>${code}</b> · 发给朋友，手机电脑都能进`, `Room code <b>${code}</b> · send it to your friends (phone or computer)`, `Raumcode <b>${code}</b> · an Freunde schicken (Handy oder PC)`));
+  chatSys(T('房间开好了', 'Room created', 'Raum erstellt'));
+  saveState();
+}
+function hostWire(conn) {
+  conn.on('open', () => { NET.conns.set(conn.peer, conn); send(conn, { t: 'roster', r: NET.roster, map: MAP_ID }); });
+  conn.on('data', m => netHandle(m, conn));
+  conn.on('close', () => hostDrop(conn.peer));
+  conn.on('error', () => hostDrop(conn.peer));
 }
 function hostAssign(id, name, tm) {
   const r = NET.roster; name = String(name || '?').slice(0, 12);
@@ -6204,40 +6348,55 @@ function hostDrop(id) {
 async function netJoin(code) {
   code = String(code || '').trim().toUpperCase();
   if (NET.on || code.length < 4) return;
-  if (!NET.retry) netStatus(T('正在连接联机服务器…', 'Connecting to the server…', 'Verbinde mit dem Server…'));
-  try { await loadPeerJS(); } catch { netStatus(T('联机组件下载失败，检查网络后再试', 'Could not load the online module, check your connection', 'Online-Modul nicht geladen, Verbindung prüfen')); return; }
+  if (!NET.retry) {   // 第一次：先试点对点，4 秒没进房间就同时走备用线路
+    netStatus(T('正在连接联机服务器…', 'Connecting to the server…', 'Verbinde mit dem Server…'));
+    const t = NET.tok = {};
+    setTimeout(() => relayJoin(code, t), 4000);
+  }
+  const tok = NET.tok;
+  const relaying = () => RELAY.role === 'client' && RELAY.code === code;
+  if (FORCE_RELAY) { relayJoin(code, tok); return; }
+  try { await loadPeerJS(); } catch { relayJoin(code, tok); return; }
+  if (NET.on || NET.tok !== tok) return;
   if (NET.peer) NET.peer.destroy();
   const peer = new Peer(PEER_OPTS); NET.peer = peer;
-  let srvOk = false; setTimeout(() => { if (NET.peer === peer && !srvOk) netStatus(NET_SRV_FAIL); }, 12000);
+  let srvOk = false; setTimeout(() => { if (NET.peer === peer && !srvOk && !NET.on) relayJoin(code, tok); }, 12000);
   peer.on('open', id => {
+    if (NET.on) return;
     NET.myId = id; srvOk = true;
-    netStatus(T(`正在连接房主…${NET.retry ? '（第 ' + (NET.retry + 1) + ' 次）' : ''}`, 'Connecting to the host…', 'Verbinde mit dem Host…'));
+    if (!relaying()) netStatus(T(`正在连接房主…${NET.retry ? '（第 ' + (NET.retry + 1) + ' 次）' : ''}`, 'Connecting to the host…', 'Verbinde mit dem Host…'));
     const conn = peer.connect(PEER_PFX + code, { reliable: true });
-    conn.on('iceStateChanged', st => { if (st === 'failed' && !conn.open && NET.peer === peer) { NET.retry = 99; netStatus(NET_P2P_FAIL); } });
+    conn.on('iceStateChanged', st => { if (st === 'failed' && !conn.open && NET.peer === peer) { NET.retry = 99; relayJoin(code, tok); } });   // 直连打不通：马上走备用线路
     const giveUp = setTimeout(() => {   // 8 秒还没连上：重试（房主刚刷新时常见）
-      if (conn.open || NET.peer !== peer) return;
-      if (NET.retry++ < 15) { netStatus(T('房主可能在刷新，正在重连…', 'Host may be reloading, reconnecting…', 'Host lädt evtl. neu, verbinde erneut…')); netJoin(code); }
-      else { NET.retry = 0; netStatus(NET_P2P_FAIL); }
+      if (conn.open || NET.peer !== peer || NET.on) return;
+      if (NET.retry++ < 15) { if (!relaying()) netStatus(T('房主可能在刷新，正在重连…', 'Host may be reloading, reconnecting…', 'Host lädt evtl. neu, verbinde erneut…')); netJoin(code); }
+      else { NET.retry = 0; if (!relaying()) netStatus(NET_P2P_FAIL); }
     }, 8000);
     conn.on('open', () => {
       clearTimeout(giveUp);
-      Object.assign(NET, { on: true, client: true, host: false, hostConn: conn, hostId: conn.peer, code, retry: 0, want: { host: false, code } });
-      mySlot = -1;
-      netStatus(T(`已进入房间 <b>${code}</b>`, `In room <b>${code}</b>`, `Im Raum <b>${code}</b>`));
-      if (window.__started) netTeam();
-      renderLobby(); saveState();
+      if (NET.on || NET.peer !== peer) { conn.close(); return; }
+      if (relaying()) relayStop();
+      joinOpen(conn, code);
     });
     conn.on('data', m => netHandle(m, conn));
-    conn.on('close', () => netLost(code));
+    conn.on('close', () => { if (NET.hostConn === conn) netLost(code); });
   });
   peer.on('call', voiceAnswer);
   peer.on('error', err => {
-    if (err.type === 'browser-incompatible') { netStatus(NOT_HERE); return; }
+    if (NET.peer !== peer || NET.on) return;
+    if (err.type === 'browser-incompatible') { relayJoin(code, tok); return; }
     if (err.type === 'peer-unavailable') {
-      if (NET.retry++ < 15) { netStatus(T('房主可能在刷新，正在重连…', 'Host may be reloading, reconnecting…', 'Host lädt evtl. neu, verbinde erneut…')); setTimeout(() => { if (NET.peer === peer) { NET.on = false; netJoin(code); } }, 2000); }
-      else { NET.retry = 0; netStatus(T('找不到这个房间，检查房间号', 'Room not found, check the code', 'Raum nicht gefunden, Code prüfen')); }
-    } else if (!NET.on) netStatus(T('连接失败：', 'Connection failed: ', 'Verbindung fehlgeschlagen: ') + err.type);
+      if (NET.retry++ < 15) { if (!relaying()) netStatus(T('房主可能在刷新，正在重连…', 'Host may be reloading, reconnecting…', 'Host lädt evtl. neu, verbinde erneut…')); setTimeout(() => { if (NET.peer === peer && !NET.on) netJoin(code); }, 2000); }
+      else { NET.retry = 0; if (!relaying()) netStatus(T('找不到这个房间，检查房间号', 'Room not found, check the code', 'Raum nicht gefunden, Code prüfen')); }
+    } else relayJoin(code, tok);
   });
+}
+function joinOpen(conn, code) {
+  Object.assign(NET, { on: true, client: true, host: false, hostConn: conn, hostId: conn.peer, code, retry: 0, want: { host: false, code } });
+  mySlot = -1;
+  netStatus(T(`已进入房间 <b>${code}</b>${conn.relay ? '（备用线路）' : ''}`, `In room <b>${code}</b>${conn.relay ? ' (backup route)' : ''}`, `Im Raum <b>${code}</b>${conn.relay ? ' (Ersatzweg)' : ''}`));
+  if (window.__started) netTeam();
+  renderLobby(); saveState();
 }
 function netLost(code) {
   if (!NET.client) return;
@@ -6251,12 +6410,13 @@ function netLost(code) {
 }
 // ---- 退出房间：断开连接，回到单机，不再自动重连 ----
 function netLeave(why) {
-  if (!NET.on && !NET.peer) return;
+  if (!NET.on && !NET.peer && !RELAY.code) return;
   const wasHost = NET.host;
   if (wasHost) netBcast({ t: 'closed' });   // 先告诉大家房间关了，免得他们一直重连
   else if (NET.client && NET.hostConn) { try { sendHost({ t: 'bye' }); } catch {} }
   const peer = NET.peer, hc = NET.hostConn, conns = [...NET.conns.values()];
   Object.assign(NET, { on: false, host: false, client: false, peer: null, hostConn: null, hostId: '', roster: null, want: null, code: '', retry: 0, skins: {} });
+  NET.tok = null; relayStop(400);
   NET.conns = new Map();
   setTimeout(() => { try { hc && hc.close(); } catch {} for (const c of conns) { try { c.close(); } catch {} } try { peer && peer.destroy(); } catch {} }, wasHost ? 300 : 50);
   mySlot = 0;
@@ -6504,7 +6664,7 @@ function voiceSync() {
   const mates = voiceTeammates();
   for (const [id, c] of VOICE.out) if (!mates.includes(id) || !c.open && c.dead) { c.close(); VOICE.out.delete(id); }
   for (const [id, c] of VOICE.inc) if (!mates.includes(id)) { c.close(); VOICE.inc.delete(id); }
-  if (VOICE.stream && NET.peer) for (const id of mates) if (!VOICE.out.has(id)) {
+  if (VOICE.stream && NET.peer && NET.peer.open) for (const id of mates) if (!id.startsWith("r-") && !VOICE.out.has(id)) {
     const c = NET.peer.call(id, VOICE.stream); if (!c) continue;
     VOICE.out.set(id, c); c.on('close', () => { c.dead = true; VOICE.out.delete(id); }); c.on('error', () => VOICE.out.delete(id));
   }
@@ -7251,7 +7411,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208171922';
+window.__BUILD = '20261208182549';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
