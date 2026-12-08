@@ -750,6 +750,8 @@ const LAB_RECTS = [   // [x0, x1, z0, z1]
   [-20, -6, -30, -26], [-26, -18, -30, -14], [-28, -26, -24, -21],// 控制室 → A 天台间 → 和 A 北廊之间的门
   [12, 26, -58, -52], [22, 34, -58, -40], [26, 32, -40, -4],      // 防守方去 B：东走廊 → B 后厅 → B 北廊
   [12, 26, -30, -27],                                             // 控制室 → B 北廊 的横穿小道
+  [26, 28, 28, 31], [-28, -26, -18, -15],                         // 玻璃窗洞：B 下层 ↔ B 长廊、A 北廊 ↔ A 天台间
+  [18, 19.5, 6, 16], [-15, -13.5, -16, -3], [-18, -13.5, -16, -14.5], // 通风管道：中庭东门 → B 下层、中庭西门 → A 天台间
 ];
 const LAB_NODES = {
   T: [0, 58, 9], CT: [0, -58, 9], M: [0, 0, 5],
@@ -1075,7 +1077,100 @@ function labCover() {
     if (labBox(x, z, w, d, h, rnd() < 0.5 ? 0 : rr(-0.8, 0.8))) n++;
   }
 }
-if (LAB) buildLab();   // 实验室图：房间、走廊、墙、天花板
+// ---- 实验室的机关：可打碎的青色玻璃、自动门、高台台阶、通风管道 ----
+const labGlassMat = new THREE.MeshStandardMaterial({ color: 0x7ff6ff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, depthWrite: false });
+const labGlassHitMat = new THREE.MeshStandardMaterial({ color: 0xd8ffff, transparent: true, opacity: 0.55, roughness: 0.05, depthWrite: false });
+const labEdgeMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+MAT.labDoor = new THREE.MeshStandardMaterial({ map: makeTex('#e9eef0', g => { g.fillStyle = '#00e6f0'; g.fillRect(118, 0, 20, 256); g.fillStyle = 'rgba(60,80,90,.35)'; g.fillRect(0, 0, 256, 6); g.fillRect(0, 250, 256, 6); }, 1), roughness: 0.4, metalness: 0.25 });
+TEXSCALE.labDoor = 5;
+const labGlasses = [], labDoors = [];
+window.__lab = { labGlasses, labDoors };
+function labGlass(x, z, w, d, h, rot = 0, y = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), labGlassMat);
+  m.position.set(x, y + h / 2, z); m.rotation.y = rot; m.renderOrder = 2;
+  scene.add(m); shootables.push(m);
+  const col = makeCollider(x, z, w, d, y, y + h, rot); colliders.push(col);
+  // 玻璃边框（细青边，打碎后一起消失）
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.06, d + 0.04), labEdgeMat); fr.position.y = h / 2 - 0.03; m.add(fr);
+  const fr2 = fr.clone(); fr2.position.y = -h / 2 + 0.03; m.add(fr2);
+  const c = { m, col, hp: 4, hp0: 4, t: Infinity, grow: 1, dead: false, glass: true, hitMat: labGlassHitMat, mat0: labGlassMat };
+  m.userData.cover = c; labGlasses.push(c);
+  return c;
+}
+function labDoor(x, z, w, d) {
+  const m = addBox(x, 0, z, w, LAB_CEIL, d, 'labDoor');
+  labDoors.push({ m, col: colliders[colliders.length - 1], y0: m.position.y, open: 0, want: false });
+}
+// 台阶：沿 x 方向，dir=+1 往 +x 爬高；每级 rise 高、run 深
+function labStairsX(cz, xStart, dir, n, width, rise, run = 0.7) {
+  for (let i = 0; i < n; i++) {
+    const h = (i + 1) * rise, cx = xStart + dir * (i + 0.5) * run;
+    addBox(cx, 0, cz, run, h, width, 'labWall');
+    deco(cx + dir * (run / 2 - 0.04), h - 0.03, cz, 0.08, 0.04, width + 0.02, labEdgeMat);
+  }
+}
+function labPlatform(cx, cz, w, d, h) {
+  addBox(cx, 0, cz, w, h, d, 'labWall');
+  deco(cx, h - 0.03, cz - d / 2, w + 0.04, 0.05, 0.06, labEdgeMat);
+  deco(cx, h - 0.03, cz + d / 2, w + 0.04, 0.05, 0.06, labEdgeMat);
+  deco(cx - w / 2, h - 0.03, cz, 0.06, 0.05, d + 0.04, labEdgeMat);
+  deco(cx + w / 2, h - 0.03, cz, 0.06, 0.05, d + 0.04, labEdgeMat);
+}
+const LAB_VENT_H = 1.3;   // 通风管道只有 1.3 米高：要蹲着或趴着才能钻
+function labVent(x0, x1, z0, z1) {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  addBox(cx, LAB_VENT_H, cz, w, LAB_CEIL - LAB_VENT_H, d, 'labWall');
+  deco(cx, LAB_VENT_H - 0.04, cz, w > d ? w : 0.12, 0.04, w > d ? 0.12 : d, labEdgeMat);   // 管道顶上一条青色灯
+}
+function labExtras() {
+  // A 大厅西北角、B 大厅东南角各一个 2 米高台，带台阶
+  labPlatform(-39.5, -10, 5, 8, 2); labStairsX(-12, -33.5, -1, 5, 2, 0.4);
+  labPlatform(39.5, 12, 5, 8, 2); labStairsX(14, 33.5, 1, 5, 2, 0.4);
+  // 通风管道
+  labVent(18, 19.5, 6, 16);
+  labVent(-15, -13.5, -16, -3); labVent(-18, -13.5, -16, -14.5);
+  // 墙上的大玻璃窗（打碎了就多一条路）
+  labGlass(27, 29.5, 0.12, 3, LAB_CEIL);
+  labGlass(-27, -16.5, 0.12, 3, LAB_CEIL);
+  // 自动门
+  labDoor(0, 36, 6, 0.25); labDoor(17, -55, 0.25, 6); labDoor(-31, -40, 6, 0.25); labDoor(31, 40, 6, 0.25);
+}
+// 独立的玻璃隔断（要避开机器人走的路线，所以放在掩体那一步）
+function labPartition(x, z, len, rot, h = 2.6) {
+  for (const [a, b] of EDGES) if (segDist(x, z, NODES[a][0], NODES[a][1], NODES[b][0], NODES[b][1]) < len / 2 + 0.6) return false;
+  if (!rectOk(x, z, len, 0.12, rot, 0.4, -99, -0.6)) return false;
+  const c = labGlass(x, z, len, 0.12, h, rot); markCollider(c.col);
+  return true;
+}
+// 在 (x, z) 附近一圈圈往外找能放隔断的位置
+function labPartitionNear(x, z, len, rot, maxR = 7) {
+  for (let r = 0; r <= maxR; r += 0.5) for (let k = 0, n = Math.max(1, Math.round(r * 4)); k < n; k++) {
+    const a = k / n * Math.PI * 2;
+    if (labPartition(x + Math.cos(a) * r, z + Math.sin(a) * r, len, rot)) return true;
+  }
+  return false;
+}
+// 新回合：碎掉的玻璃全部复原
+function labRoundReset() {
+  for (const c of labGlasses) {
+    c.hp = c.hp0; c.m.material = c.mat0; c.flashT = 0;
+    if (!c.dead) continue;
+    c.dead = false; scene.add(c.m); shootables.push(c.m); colliders.push(c.col);
+  }
+}
+function labTick(dt) {
+  for (const c of labGlasses) if (c.flashT > 0) { c.flashT -= dt; if (c.flashT <= 0 && !c.dead) c.m.material = c.mat0; }
+  for (const dr of labDoors) {
+    const px = dr.m.position.x, pz = dr.m.position.z, near = (x, z) => Math.abs(x - px) < 4 && Math.abs(z - pz) < 4 && Math.hypot(x - px, z - pz) < 4.2;
+    let want = !playerDead && near(pos.x, pos.z);
+    if (!want) for (const b of bots) if (b.alive && near(b.pos.x, b.pos.z)) { want = true; break; }
+    if (want !== dr.want) { dr.want = want; soundAt(dr.m.position, () => sNoise(0.45, 'bandpass', want ? 500 : 900, want ? 1100 : 400, 0.22, 1.2)); }
+    dr.open += ((want ? 1 : 0) - dr.open) * Math.min(1, dt * 6);
+    dr.m.position.y = dr.y0 + dr.open * (LAB_CEIL - 0.3);
+    if (dr.open > 0.45) { dr.col.minY = 50; dr.col.maxY = 51; } else { dr.col.minY = 0; dr.col.maxY = LAB_CEIL; }
+  }
+}
+if (LAB) { buildLab(); labExtras(); }   // 实验室图：房间、走廊、墙、天花板、机关
 
 // ---- 用掩体塞满楼与楼之间的空地；宽敞的路上也零星放一些 ----
 const occ = new Uint8Array(GW * GD);
@@ -1148,7 +1243,7 @@ for (let t = 0; t < 4000 && onRoad < 44; t++) {
   if (tryCover(x, z, 3.0, -99, -1.6)) onRoad++;
 }
 }
-if (LAB) labCover();   // 实验室图：房间里摆掩体
+if (LAB) { labPartitionNear(-28, -8, 3.5, 0.4); labPartitionNear(-12, -28, 3, Math.PI / 2, 4); labPartitionNear(26, 9, 3.5, -0.5); labPartitionNear(29, -20, 3, Math.PI / 2, 4); labCover(); }   // 实验室图：玻璃隔断 + 掩体
 
 // 窗户实例
 const winInst = new THREE.InstancedMesh(winGeo, MAT.glass, winMats.length);
@@ -4351,6 +4446,7 @@ function updateDmgRing(dt) {
 
 // ---- 你自己：血量 / 阵亡 / 复活 ----
 function damagePlayer(dmg, from) {
+  if (window.__god) return;   // 只给调试用
   if (playerDead || flying || playerSafe()) return;
   if (skillBlock(dmg, from)) return;   // 盾挡住了
   playerHP = Math.max(0, playerHP - Math.max(5, dmg));
@@ -4739,7 +4835,7 @@ const shieldVm = new THREE.Group();
   const glassM = new THREE.MeshBasicMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.14, depthWrite: false });
   const p = new THREE.Group();
   const box = (x0, x1, y0, y1, m = plate, d = 0.025, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, z); p.add(b); };
-  const HW = 0.32, WW = 0.3, WY = -0.12, TOP = 0.2;   // 盾宽 0.64；观察窗在正中间，宽 0.3，从 y=-0.12 一直开到顶上
+  const HW = 0.44, WW = 0.3, WY = -0.12, TOP = 0.2;   // 盾宽 0.88；观察窗在正中间，宽 0.3，从 y=-0.12 一直开到顶上
   box(-HW, HW, -0.62, WY);                                                          // 下半块
   box(-HW, -WW / 2, WY, TOP); box(WW / 2, HW, WY, TOP);                              // 窗两边（到顶）
   box(-HW - 0.005, -WW / 2, TOP - 0.005, TOP + 0.015, rim, 0.04); box(WW / 2, HW + 0.005, TOP - 0.005, TOP + 0.015, rim, 0.04);   // 两边的上包边
@@ -4747,7 +4843,7 @@ const shieldVm = new THREE.Group();
   box(-HW - 0.008, -HW + 0.008, -0.635, TOP + 0.015, rim, 0.04); box(HW - 0.008, HW + 0.008, -0.635, TOP + 0.015, rim, 0.04);   // 左右包边
   box(-WW / 2, WW / 2, WY - 0.01, WY + 0.008, rim, 0.04);                            // 窗下沿
   box(-WW / 2 - 0.008, -WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04); box(WW / 2 - 0.008, WW / 2 + 0.008, WY, TOP + 0.015, rim, 0.04);   // 窗两边的框
-  box(-0.26, 0.26, -0.32, -0.28, stripe, 0.028);                                    // 黄色警示条
+  box(-0.38, 0.38, -0.32, -0.28, stripe, 0.028);                                    // 黄色警示条
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(WW, TOP - WY), glassM);        // 大观察窗
   gl.position.set(0, (WY + TOP) / 2, 0.004); p.add(gl); p.glass = gl;
   p.cracks = new THREE.Group(); p.add(p.cracks); p.winX = 0; p.winY = (WY + TOP) / 2;
@@ -4839,7 +4935,7 @@ function skillsOnDeath() {
   if (overloadT > 0) { overloadT = 0; ultCd = ULT_CD; }
   endShield(false); chargeT = 0; rushT = 0;
 }
-// 盾挡子弹：正面 ±78° 挡住；观察窗中三枪只碎窗，盾还在
+// 盾挡子弹：正面 ±84° 挡住；观察窗中三枪只碎窗，盾还在
 function skillBlock(dmg, from) {
   if (!from || !from.pos) return false;
   const dx = from.pos.x - pos.x, dz = from.pos.z - pos.z, f = fwdFlat(), l = Math.hypot(dx, dz) || 1;
@@ -4850,7 +4946,7 @@ function skillBlock(dmg, from) {
     return true;
   }
   if (!shieldUp) return false;
-  if ((dx * f.x + dz * f.z) / l < 0.2) return false;   // 大盾挡得宽：正面约 ±78°
+  if ((dx * f.x + dz * f.z) / l < 0.1) return false;   // 大盾挡得宽：正面约 ±84°
   // 盾面打不坏；只有打中脸部的观察窗（约三成的子弹，相当于爆头的位置）才算数，观察窗中三枪碎
   if (Math.random() < SHIELD_WINDOW_P) {
     if (shieldHits >= 3) return false;   // 观察窗已经碎了：打到窗口的子弹直接穿过来打到你
@@ -4925,7 +5021,7 @@ function placeCover() {
 }
 function hitCover(c, n) {
   if (c.dead) return;
-  c.hp -= n; c.m.material = coverHitMat; c.flashT = 0.06;
+  c.hp -= n; c.m.material = c.hitMat || coverHitMat; c.flashT = 0.06;
   if (c.hp <= 0) removeCover(c);
 }
 function removeCover(c) {
@@ -4934,6 +5030,7 @@ function removeCover(c) {
   const i = shootables.indexOf(c.m); if (i >= 0) shootables.splice(i, 1);
   const j = colliders.indexOf(c.col); if (j >= 0) colliders.splice(j, 1);
   for (let k = 0; k < 10; k++) sparks(c.m.position.clone().add(new V3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.6, 0)), new V3(0, 1, 0));
+  if (c.glass) { soundAt(c.m.position, () => { sNoise(0.5, "highpass", 7000, 2500, 0.5, 0.6); sNoise(0.25, "bandpass", 3500, 1800, 0.35, 2, 0.05); }); return; }
   soundAt(c.m.position, () => sNoise(0.4, 'lowpass', 1500, 200, 0.45, 0.8));
 }
 
@@ -5102,6 +5199,7 @@ function skBlast(p, r, dmg, name) {
     if (d < r + 0.3) damageBot(b, 'body', Math.round(dmg * (1 - 0.5 * Math.min(1, d / r))), false, name);
   }
   for (const c of covers) if (!c.dead && c.m.position.distanceTo(p) < r + 1) removeCover(c);
+  if (LAB) for (const c of labGlasses) if (!c.dead && c.m.position.distanceTo(p) < r + 1.5) removeCover(c);   // 炸弹 / 手雷震碎玻璃
 }
 function skFlash(p) {
   addFx(p, 2.2, 0xffffff);
@@ -5332,6 +5430,7 @@ function clearSkillWorld() {
   for (const s of smokes) scene.remove(s.g); smokes.length = 0;
   for (const fi of fires) scene.remove(fi.g); fires.length = 0;
   for (const c of covers) removeCover(c); covers.length = 0;
+  if (LAB) labRoundReset();
   overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0; rushT = 0;
 }
 function startRound() {
@@ -6742,6 +6841,7 @@ function update(dt) {
   camera.position.set(pos.x, pos.y + eyeH + bobY + stepSmooth, pos.z).addScaledVector(rightV, lean * LEAN_DIST);
   camera.rotation.set(pitch + recoilP, yaw + recoilY, -lean * LEAN_ROLL + 0.07 * slideK);   // 滑铲时镜头微微倾斜
   updateBody(dt, hs); tpKnifeTick(); shieldTpTick(); mcTick(dt, hs);
+  if (LAB) labTick(dt);
   if (thirdPerson) placeThirdPersonCamera();
   updateWeapon(dt, hs);
   updateBots(dt);
@@ -6768,6 +6868,7 @@ window.__dbg = {
   respawn: t => respawn(t), openAt, cellOcc,
   render: () => renderFrame(), cam: camera, netMsg: m => netHandle(m, null), ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
   step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); },   // 手动推进 n 帧
+  revive: () => revivePlayer(), get stance() { return stance; }, hitCover: (c, n) => hitCover(c, n), newRound: () => startRound(),
 };
 
 // ---- 预热：开局把所有材质的着色器一次编译好 ----
@@ -7006,7 +7107,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261207213441';
+window.__BUILD = '20261208165629';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
