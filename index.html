@@ -4371,13 +4371,16 @@ function botShoot(b, now, t) {
   if (b.burst <= 0) { b.burst = (E ? 3 : 2) + Math.floor(Math.random() * 3); b.nextShot = now + (E ? 0.3 + Math.random() * 0.4 : 0.5 + Math.random() * 0.6); return; }
   b.burst--; b.nextShot = now + 0.1;
   const aim = targetPoint(t), dist = botEye(b).distanceTo(aim);
-  let p = (E ? 0.6 : 0.45) - dist * (E ? 0.006 : 0.007);
+  // 机器人没有自瞄：命中率整体压低，而且要真的转到位——枪口朝向离目标越偏越难打中，偏 0.15 弧度（约 8.6°）以上打不中
+  let p = 0.45 - dist * 0.005;
+  const aimErr = Math.abs(angDiff(b.yaw, Math.atan2(-(aim.x - b.pos.x), -(aim.z - b.pos.z))));
+  p *= Math.max(0, 1 - aimErr / 0.15);
   const tSpeed = t.player ? Math.hypot(vel.x, vel.z) : t.speedNow;
-  if (tSpeed > 3) p *= 0.6;
+  if (tSpeed > 3) p *= 0.45;   // 你在跑：更难跟住
   if (t.player && stance === 'crouch') p *= 0.85;
   if (t.player && stance === 'prone') p *= 0.7;
   p *= Math.min(1, E ? 0.3 + b.settle * 0.6 : 0.15 + b.settle * 0.35);   // 刚开始打的几枪更不准
-  const hit = Math.random() < Math.max(0.03, Math.min(E ? 0.7 : 0.55, p));
+  const hit = p > 0 && Math.random() < Math.max(0.02, Math.min(0.5, p));
   const from = b.gun.muzzle.getWorldPosition(new V3());
   const to = hit ? aim.clone() : aim.clone().add(new V3((Math.random() - 0.5) * 1.6, (Math.random() - 0.3) * 1.2, (Math.random() - 0.5) * 1.6));
   addTracer(from, to); b.shots = (b.shots || 0) + 1;
@@ -7221,7 +7224,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208170758';
+window.__BUILD = '20261208171214';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
