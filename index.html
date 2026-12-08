@@ -4753,6 +4753,7 @@ const SKILLS = {
     { id: 'molotov', name: T('燃烧弹', 'Molotov', 'Molotow'), desc: T('落地烧 25 秒；火里每秒 15 血，走出来后还会每秒烧 1 血', 'Burns for 25 s; 15 HP/s inside the fire, then 1 HP/s afterburn', 'Brennt 25 s; 15 HP/s im Feuer, danach 1 HP/s Nachbrennen') },
     { id: 'magnet', name: T('磁吸炸弹', 'Sticky Bomb', 'Haftbombe'), desc: T('能贴墙也能贴人，贴上 1.5 秒后爆炸，半径 5 米', 'Sticks to walls or people, explodes 1.5 s later, 5 m radius', 'Haftet an Wänden und Gegnern, explodiert nach 1,5 s, 5 m Radius') },
     { id: 'mini', name: T('小手雷', 'Mini Grenade', 'Mini-Granate'), desc: T('5 秒引线，半径 2 米', '5 s fuse, 2 m radius', '5 s Zünder, 2 m Radius') },
+    { id: 'hook', name: T('钩爪枪', 'Grapple Gun', 'Greifhaken'), desc: T('朝准星射出钩爪：准星周围 3 米内、30 米以内、中间没墙挡着的敌人会被勾到你面前，并愣住 0.6 秒', 'Fires a hook: an enemy within 3 m of your crosshair, up to 30 m away and not behind a wall, is yanked in front of you and stunned for 0.6 s', 'Schießt einen Haken: ein Gegner bis 3 m um dein Fadenkreuz, bis 30 m und nicht hinter einer Wand, wird vor dich gezogen und 0,6 s betäubt') },
   ],
 };
 const SK_DEF = { ult: 'overload', small: 'smoke', item: 'mini' };
@@ -5047,8 +5048,81 @@ function removeCover(c) {
 }
 
 // ---- 道具 ----
+// ---- 钩爪枪（道具）：以准星为中心 3 米内的敌人勾到面前 ----
+const HOOK_R = 3, HOOK_RANGE = 30, HOOK_PULL = 0.35, HOOK_STUN = 0.6;
+const hookLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: 0x00f0ff }));
+hookLine.frustumCulled = false; hookLine.visible = false; scene.add(hookLine);
+const hookHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), new THREE.MeshStandardMaterial({ color: 0x00e6f0, metalness: 0.6, roughness: 0.3 }));
+hookHead.visible = false; scene.add(hookHead);
+const hookRay = new THREE.Raycaster();
+let hookFx = null;   // { b, end, t, dur }：绳子飞出去 / 拉回来
+function hookTarget() {
+  camera.updateMatrixWorld();
+  const o = camera.position.clone(), dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+  let best = null, bestD = Infinity;
+  for (const b of bots) {
+    if (!b.alive || b.side !== 'enemy' || b.hook) continue;
+    if (window.NET?.on && (NET.client || b.human)) continue;   // 联机：只能勾房主这边算的电脑人
+    const c = botChest(b), v = c.clone().sub(o), t = v.dot(dir);
+    if (t < 1 || t > HOOK_RANGE) continue;
+    const d = v.clone().addScaledVector(dir, -t).length();
+    if (d > HOOK_R) continue;
+    const L = v.length(); hookRay.set(o, v.clone().normalize()); hookRay.far = L;
+    const h = hookRay.intersectObjects(shootables, false)[0];
+    if (h && h.distance < L - 0.4) continue;   // 中间有墙
+    const score = d + t * 0.02;
+    if (score < bestD) { bestD = score; best = b; }
+  }
+  return { o, dir, b: best };
+}
+function fireHook() {
+  if (playerDead || itemCount <= 0 || hookFx) return;
+  itemCount--;
+  const { o, dir, b } = hookTarget();
+  sTone(700, 1500, 0.08, 0.25, 'square'); sNoise(0.18, 'bandpass', 2500, 900, 0.3, 1.5);
+  if (!b) {   // 没勾到：绳子飞到准星方向的墙上再收回来
+    hookRay.set(o, dir); hookRay.far = HOOK_RANGE; const h = hookRay.intersectObjects(shootables, false)[0];
+    hookFx = { b: null, end: h ? h.point.clone() : o.clone().addScaledVector(dir, HOOK_RANGE), t: 0, dur: 0.4 };
+    return;
+  }
+  const f = fwdFlat();
+  let to = pos.clone().addScaledVector(f, 1.6);
+  if (collideAt(to.x, pos.y + 0.05, to.z, 1.7)) to = pos.clone().addScaledVector(f, 0.9);
+  if (collideAt(to.x, pos.y + 0.05, to.z, 1.7)) to = pos.clone();
+  to.y = groundAt(to.x, to.z, pos.y + 0.6);
+  b.hook = { from: b.pos.clone(), to, t: 0 };
+  b.path = [];
+  hookFx = { b, end: botChest(b), t: 0, dur: HOOK_PULL + 0.1 };
+  soundAt(b.pos, () => sNoise(0.3, 'lowpass', 1800, 400, 0.4, 1));
+}
+function hookTick(dt) {
+  for (const b of bots) {
+    if (!b.hook) continue;
+    if (!b.alive) { b.hook = null; continue; }
+    const k = b.hook, u = Math.min(1, (k.t += dt) / HOOK_PULL), e = u * u * (3 - 2 * u);
+    b.pos.lerpVectors(k.from, k.to, e); b.pos.y += Math.sin(u * Math.PI) * 0.6;   // 拉过来时稍微离地
+    b.yaw = Math.atan2(b.pos.x - pos.x, b.pos.z - pos.z);   // 面朝你
+    b.g.position.copy(b.pos); b.g.rotation.set(-0.25 * Math.sin(u * Math.PI), b.yaw, 0);
+    if (u >= 1) { b.pos.copy(k.to); b.g.position.copy(b.pos); b.g.rotation.set(0, b.yaw, 0); b.hook = null; b.blindT = Math.max(b.blindT || 0, HOOK_STUN); b.lastSeen = pos.clone(); b.lastSeenT = gameTime; }
+  }
+  if (!hookFx) { hookLine.visible = hookHead.visible = false; return; }
+  hookFx.t += dt;
+  const u = hookFx.t / hookFx.dur;
+  if (u >= 1 || playerDead) { hookFx = null; hookLine.visible = hookHead.visible = false; return; }
+  camera.updateMatrixWorld();
+  const start = new V3(0.22, -0.2, -0.4).applyMatrix4(camera.matrixWorld);
+  let end;
+  if (hookFx.b) end = hookFx.b.alive ? botChest(hookFx.b) : hookFx.end;   // 绳子挂在敌人身上一起拉回来
+  else end = start.clone().lerp(hookFx.end, u < 0.5 ? u * 2 : (1 - u) * 2);   // 飞出去再收回
+  const a = hookLine.geometry.attributes.position.array;
+  a[0] = start.x; a[1] = start.y; a[2] = start.z; a[3] = end.x; a[4] = end.y; a[5] = end.z;
+  hookLine.geometry.attributes.position.needsUpdate = true;
+  hookHead.position.copy(end); hookHead.rotation.y += dt * 12;
+  hookLine.visible = hookHead.visible = true;
+}
 function useItem() {
   if (playerDead || itemCount <= 0) return;
+  if (skPick.item === 'hook') { fireHook(); return; }
   itemCount--; throwProj(skPick.item, skPick.item === 'mini' ? 13 : 14);
 }
 
@@ -5089,6 +5163,7 @@ function throwAimStart(key) {
     throwAim = { key, kind: id };
   } else {
     if (itemCount <= 0) return;
+    if (skPick.item === 'hook') { fireHook(); return; }   // 钩爪枪：按一下就射
     throwAim = { key, kind: skPick.item, held: 0 };
     if (throwAim.kind === 'mini') sTone(1500, 1100, 0.06, 0.2, 'square');   // 小手雷：拉环，引线开始烧（捏雷）
   }
@@ -5445,6 +5520,7 @@ function clearSkillWorld() {
   for (const c of covers) removeCover(c); covers.length = 0;
   if (LAB) labRoundReset();
   overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0; rushT = 0; jetT = 0;
+  hookFx = null; for (const b of bots) b.hook = null;
 }
 function startRound() {
   if (matchOver) { matchOver = false; ourBomb = theirBomb = 0; roundNo = 0; addFeed(T('新的一局：5 回合，先赢 3 回合的一方获胜', 'New match: best of 5, first to 3 round wins', 'Neues Match: Best of 5, wer zuerst 3 Runden gewinnt')); }
@@ -5611,8 +5687,8 @@ addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && locked)
 let assistLock = false, assistBot = null;
 // 强度：0 关 / 1 弱 / 2 中 / 3 强。[范围(开火), 范围(平时), 拉力(开火), 拉力(开镜), 拉力(平时), 后坐力倍数]
 const ASSIST_LV = [null, [0.09, 0.05, 3, 2, 0, 0.8], [0.14, 0.08, 6, 4, 0.8, 0.65], [0.22, 0.14, 16, 9, 2.5, 0.45]];
-let assistLv = (() => { try { const v = localStorage.getItem('assistLv'); return v == null ? 2 : +v; } catch { return 2; } })();
-window.__getAssist = () => assistLv; window.__setAssist = v => { assistLv = v; try { localStorage.setItem('assistLv', v); } catch {} };
+let assistLv = (() => { try { const v = localStorage.getItem('assistLv2'); return v == null ? 0 : +v; } catch { return 0; } })();   // 默认关掉自瞄（换了存储名，旧的“中”不再沿用）
+window.__getAssist = () => assistLv; window.__setAssist = v => { assistLv = v; try { localStorage.setItem('assistLv2', v); } catch {} };
 // ================= 小地图：左上角，以你为中心、跟着你的朝向转 =================
 // 墙 / 掩体 / 包点；蓝点 = 队友（带朝向），红点 = 你或任何队友看得到的敌人（看不到后淡出 2 秒），橙色方块 = 掉在地上 / 装好的炸弹
 const mmEl = document.createElement('canvas');
@@ -5849,6 +5925,7 @@ function updateBots(dt) {
     }
     if (!active) { b.flash.visible = false; continue; }
     if (botStatus(b, dt)) continue;   // 倒地 / 着火死了
+    if (b.hook) continue;   // 正被钩爪拉着
     // 感知：每 0.12 秒看一次，挑最近的、看得见的目标
     b.thinkT -= dt;
     if (b.thinkT <= 0) {
@@ -6873,6 +6950,7 @@ function update(dt) {
   camera.position.set(pos.x, pos.y + eyeH + bobY + stepSmooth, pos.z).addScaledVector(rightV, lean * LEAN_DIST);
   camera.rotation.set(pitch + recoilP, yaw + recoilY, -lean * LEAN_ROLL + 0.07 * slideK);   // 滑铲时镜头微微倾斜
   updateBody(dt, hs); tpKnifeTick(); shieldTpTick(); mcTick(dt, hs);
+  hookTick(dt);
   if (LAB) labTick(dt);
   if (thirdPerson) placeThirdPersonCamera();
   updateWeapon(dt, hs);
@@ -6900,7 +6978,7 @@ window.__dbg = {
   respawn: t => respawn(t), openAt, cellOcc,
   render: () => renderFrame(), cam: camera, netMsg: m => netHandle(m, null), ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
   step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); },   // 手动推进 n 帧
-  revive: () => revivePlayer(), get stance() { return stance; }, hitCover: (c, n) => hitCover(c, n), newRound: () => startRound(), jet: () => startJet(), get jetT() { return jetT; }, prone: on => { proneToggled = on; },
+  revive: () => revivePlayer(), get stance() { return stance; }, hitCover: (c, n) => hitCover(c, n), newRound: () => startRound(), jet: () => startJet(), get jetT() { return jetT; }, hook: () => fireHook(), hookT: () => hookTarget(), setItems: n => { itemCount = n; }, prone: on => { proneToggled = on; },
 };
 
 // ---- 预热：开局把所有材质的着色器一次编译好 ----
@@ -7143,7 +7221,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208170104';
+window.__BUILD = '20261208170758';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
