@@ -6149,12 +6149,15 @@ function renderLobby() {
 // ---- 房主：开房间 ----
 const NOT_HERE = T('这个网页里不能联机（网页限制了设备之间直接连接）。请打开 waterbean67.github.io/kleinen-spielen 再开房间', 'Online play is blocked on this page. Open waterbean67.github.io/kleinen-spielen instead', 'Online-Spiel ist auf dieser Seite blockiert. Öffne stattdessen waterbean67.github.io/kleinen-spielen');
 const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const NET_SRV_FAIL = T('连不上联机服务器：可能是网络挡住了。换个网络（比如换 WiFi 或开手机热点）再试', 'Cannot reach the online server: your network may block it. Try another network (other WiFi or a phone hotspot)', 'Online-Server nicht erreichbar: dein Netz blockiert ihn evtl. Anderes Netz versuchen (WLAN oder Hotspot)');
+const NET_P2P_FAIL = T('找到房间了，但两台设备之间打不通（手机流量网络常见）。让两台设备连同一个 WiFi 再试', 'Found the room, but the two devices cannot connect directly (common on mobile data). Put both on the same WiFi and retry', 'Raum gefunden, aber die Geräte erreichen sich nicht (oft bei mobilen Daten). Beide ins gleiche WLAN und nochmal');
 async function netHostRoom(code) {
   if (NET.on) return;
   netStatus(T('连接中…', 'Connecting…', 'Verbinde…'));
   try { await loadPeerJS(); } catch { netStatus(T('联机组件下载失败，检查网络后再试', 'Could not load the online module, check your connection', 'Online-Modul nicht geladen, Verbindung prüfen')); return; }
   code = code || Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
   const peer = new Peer(PEER_PFX + code, PEER_OPTS);
+  setTimeout(() => { if (NET.peer === peer && !NET.on) netStatus(NET_SRV_FAIL); }, 12000);   // 12 秒还没连上服务器
   NET.peer = peer;
   peer.on('open', id => {
     Object.assign(NET, { on: true, host: true, client: false, myId: id, code, retry: 0, want: { host: true, code } });
@@ -6201,17 +6204,20 @@ function hostDrop(id) {
 async function netJoin(code) {
   code = String(code || '').trim().toUpperCase();
   if (NET.on || code.length < 4) return;
-  netStatus(T('连接中…', 'Connecting…', 'Verbinde…'));
+  if (!NET.retry) netStatus(T('正在连接联机服务器…', 'Connecting to the server…', 'Verbinde mit dem Server…'));
   try { await loadPeerJS(); } catch { netStatus(T('联机组件下载失败，检查网络后再试', 'Could not load the online module, check your connection', 'Online-Modul nicht geladen, Verbindung prüfen')); return; }
   if (NET.peer) NET.peer.destroy();
   const peer = new Peer(PEER_OPTS); NET.peer = peer;
+  let srvOk = false; setTimeout(() => { if (NET.peer === peer && !srvOk) netStatus(NET_SRV_FAIL); }, 12000);
   peer.on('open', id => {
-    NET.myId = id;
+    NET.myId = id; srvOk = true;
+    netStatus(T(`正在连接房主…${NET.retry ? '（第 ' + (NET.retry + 1) + ' 次）' : ''}`, 'Connecting to the host…', 'Verbinde mit dem Host…'));
     const conn = peer.connect(PEER_PFX + code, { reliable: true });
+    conn.on('iceStateChanged', st => { if (st === 'failed' && !conn.open && NET.peer === peer) { NET.retry = 99; netStatus(NET_P2P_FAIL); } });
     const giveUp = setTimeout(() => {   // 8 秒还没连上：重试（房主刚刷新时常见）
       if (conn.open || NET.peer !== peer) return;
       if (NET.retry++ < 15) { netStatus(T('房主可能在刷新，正在重连…', 'Host may be reloading, reconnecting…', 'Host lädt evtl. neu, verbinde erneut…')); netJoin(code); }
-      else { NET.retry = 0; netStatus(T('连不上这个房间，检查房间号或网络', 'Could not reach the room, check the code or your network', 'Raum nicht erreichbar, Code oder Netz prüfen')); }
+      else { NET.retry = 0; netStatus(NET_P2P_FAIL); }
     }, 8000);
     conn.on('open', () => {
       clearTimeout(giveUp);
@@ -7245,7 +7251,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208171612';
+window.__BUILD = '20261208171922';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
