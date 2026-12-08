@@ -176,6 +176,7 @@
   .netCol button{margin-top:4px;font-size:12px!important}
   #netChatLog{height:96px;overflow:auto;text-align:left;font-size:12px;background:#0e1318;border:1px solid #2d3846;border-radius:6px;padding:4px 6px;margin:6px 0 2px}
   #netChatLog .n{color:#ffd27a} #netChatLog .sys{color:#7f90a4}
+  #netBox .leave{margin-top:6px;font-size:14px!important;padding:7px 16px!important;border-color:#ff6b5b!important;color:#ff6b5b!important}
   #netBox .go2{margin-top:6px;font-size:15px!important;padding:7px 22px!important;border-color:#ffd27a!important;color:#fff!important}
   #gameChat{position:absolute;left:16px;bottom:200px;width:340px;font-size:13px;pointer-events:none;text-shadow:0 1px 2px #000}
   #gameChat .m{background:rgba(0,0,0,.35);padding:2px 6px;margin-top:2px;border-radius:4px;color:#eee} #gameChat .n{color:#ffd27a}
@@ -339,7 +340,7 @@
             </div>
             <div id="netChatLog"></div>
             <div class="netRow"><input id="netChatIn" maxlength="120" style="flex:1"><button id="netChatSend" data-en="Send" data-de="Senden">发送</button></div>
-            <button id="netGo" class="go2" data-en="Enter the match" data-de="Ins Match">进入对局</button>
+            <div class="netRow"><button id="netGo" class="go2" data-en="Enter the match" data-de="Ins Match">进入对局</button><button id="netLeave" class="leave" data-en="Leave room" data-de="Raum verlassen">退出房间</button></div>
           </div>
         </div>
       </section>
@@ -6172,7 +6173,7 @@ async function netHostRoom(code) {
   peer.on('call', voiceAnswer);
   peer.on('error', err => {
     if (err.type === 'browser-incompatible') { netStatus(NOT_HERE); return; }
-    if (err.type === 'unavailable-id' && NET.retry++ < 15) { peer.destroy(); setTimeout(() => netHostRoom(code), 2000); netStatus(T('正在找回原来的房间…', 'Restoring your room…', 'Stelle deinen Raum wieder her…')); return; }   // 刷新后旧房间号还被占着，等一会儿
+    if (err.type === 'unavailable-id' && NET.retry++ < 15) { peer.destroy(); setTimeout(() => { if (NET.peer === peer) { NET.peer = null; netHostRoom(code); } }, 2000); netStatus(T('正在找回原来的房间…', 'Restoring your room…', 'Stelle deinen Raum wieder her…')); return; }   // 刷新后旧房间号还被占着，等一会儿
     if (!NET.on) netStatus(T('开房失败：', 'Could not create room: ', 'Raum fehlgeschlagen: ') + err.type);
   });
 }
@@ -6242,6 +6243,24 @@ function netLost(code) {
   chatSys(T('和房主断开了，正在重连…', 'Lost the host, reconnecting…', 'Verbindung zum Host verloren, verbinde neu…'));
   NET.retry = 0; setTimeout(() => netJoin(code), 1500);
 }
+// ---- 退出房间：断开连接，回到单机，不再自动重连 ----
+function netLeave(why) {
+  if (!NET.on && !NET.peer) return;
+  const wasHost = NET.host;
+  if (wasHost) netBcast({ t: 'closed' });   // 先告诉大家房间关了，免得他们一直重连
+  else if (NET.client && NET.hostConn) { try { sendHost({ t: 'bye' }); } catch {} }
+  const peer = NET.peer, hc = NET.hostConn, conns = [...NET.conns.values()];
+  Object.assign(NET, { on: false, host: false, client: false, peer: null, hostConn: null, hostId: '', roster: null, want: null, code: '', retry: 0, skins: {} });
+  NET.conns = new Map();
+  setTimeout(() => { try { hc && hc.close(); } catch {} for (const c of conns) { try { c.close(); } catch {} } try { peer && peer.destroy(); } catch {} }, wasHost ? 300 : 50);
+  mySlot = 0;
+  for (const b of bots) { b.human = null; b.name = b.baseName || b.name; botSkin(b, null); }
+  try { voiceSync(); } catch {}
+  renderLobby(); netStatus(why || T('已退出房间，现在是单机', 'Left the room, back to single player', 'Raum verlassen, wieder Einzelspieler'));
+  chatSys(why || T('你退出了房间', 'You left the room', 'Du hast den Raum verlassen'));
+  if (window.__started) saveState(); else try { sessionStorage.removeItem('fpsSave'); } catch {}   // 存档里不再记着房间，刷新也不会连回去
+}
+$('netLeave').addEventListener('click', () => netLeave());
 // 联机皮肤：自己的皮肤跟着「选队」一起发给房主，房主把所有人的皮肤发给大家
 function mySkin() { try { const d = localStorage.getItem('mcSkin'); return skinOk(d) ? d : null; } catch { return null; } }
 function netSkinsApply() { for (const b of bots) botSkin(b, b.human && NET.skins[b.human] || null); }
@@ -6254,6 +6273,8 @@ function netTeam() {
 // ---- 收到消息 ----
 function netHandle(m, conn) {
   if (!m || typeof m !== 'object') return;
+  if (m.t === 'closed' && NET.client) { netLeave(T('房主关闭了房间，现在是单机', 'The host closed the room, back to single player', 'Der Host hat den Raum geschlossen, wieder Einzelspieler')); return; }
+  if (m.t === 'bye' && NET.host && conn) { hostDrop(conn.peer); return; }
   const from = conn ? conn.peer : NET.myId;
   if (NET.host && conn) {   // 房主收到朋友发来的
     const sb = (() => { for (const t of ['T', 'CT']) { const k = NET.roster[t].findIndex(e => e && e.id === from); if (k >= 0) return [t, k]; } return null; })();
@@ -7224,7 +7245,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208171214';
+window.__BUILD = '20261208171612';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
