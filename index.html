@@ -1264,6 +1264,7 @@ const STANCES = {               // 碰撞高度 / 视线高度 / 速度倍率
   prone:  { h: 0.6, eye: 0.4,  speed: 0.2,  label: T('趴', 'Prone') },
 };
 const RUN = 6.0, WALK_MUL = 0.5, SPRINT_MUL = 1.45;
+let proneRun = false; const PRONE_RUN_MUL = 1.25;   // 趴着跑：比站着疾跑快 25%
 let sprinting = false, sprintK = 0;   // 疾跑中 / 疾跑姿势的过渡量（0..1）
 // 滑铲：疾跑时按 C。slideT 剩余时间，slideK 姿势过渡量，slideCD 冷却
 const SLIDE_DUR = 0.75;
@@ -3950,6 +3951,7 @@ function meleeStrike() {
   sparks(hit.point, n);
   sTone(2400, 1800, 0.12, 0.25, 'triangle'); sNoise(0.06, 'highpass', 3000, 3000, 0.35);   // 金属刮擦
 }
+window.__toggleView = () => toggleView();
 function toggleView() {
   thirdPerson = !thirdPerson;
   if (thirdPerson) camera.layers.enable(BODY_LAYER); else camera.layers.disable(BODY_LAYER);
@@ -4458,7 +4460,7 @@ function damagePlayer(dmg, from) {
     skillsOnDeath();
     playerDead = true; deathT = 3; deaths++; killStreak = 0; theirScore++;
     fireHeld = aimHeld = false; reloading = false; inspectT = 0;
-    deathEl.innerHTML = T(`你被 <b>${from.name}</b> 击杀 · 等待下一回合（左键换队友观战）`, `Killed by <b>${from.name}</b> · wait for the next round (click to switch spectated teammate)`, `Getötet von <b>${from.name}</b> · warte auf die nächste Runde (Klick wechselt den Teamkameraden)`);
+    deathEl.innerHTML = T(`你被 <b>${from.name}</b> 击杀 · 等待下一回合（左键 / 右键换队友，滚轮切第一 / 第三人称）`, `Killed by <b>${from.name}</b> · wait for the next round (left / right click to switch teammate, scroll for 1st / 3rd person)`, `Getötet von <b>${from.name}</b> · warte auf die nächste Runde (Klick wechselt den Teamkameraden)`);
     addFeed(`<span class="enemy">${from.name}</span> <span class="w">[M7]</span> ${T('击杀了 <b>你</b>', 'killed <b>you</b>')}`, true);
     if (window.NET?.on) netMyDeath(from);
   }
@@ -4745,6 +4747,7 @@ const SKILLS = {
     { id: 'smoke', name: T('烟幕手雷', 'Smoke Grenade', 'Rauchgranate'), desc: T('扔出一团烟，持续 5 秒；敌人在烟里或隔着烟都看不到你。冷却 15 秒', 'Throws a smoke cloud lasting 5 s; enemies inside it or looking through it cannot see you. 15 s cooldown', 'Rauchwolke für 5 s; Gegner darin oder dahinter sehen dich nicht. 15 s Abklingzeit') },
     { id: 'flash', name: T('闪光', 'Flashbang', 'Blendgranate'), desc: T('闪瞎附近看得到它的敌人 2 秒。冷却 15 秒', 'Blinds nearby enemies who can see it for 2 s. 15 s cooldown', 'Blendet Gegner in der Nähe mit Sicht darauf für 2 s. 15 s Abklingzeit') },
     { id: 'cover', name: T('速凝掩体', 'Quick Cover', 'Schnelldeckung'), desc: T('面前立起一面墙，最多存 2 个，每 30 秒充一个；25 秒后自己碎，枪打 10 发或刀砍一下就碎', 'Raises a wall in front of you; stores 2, one recharges every 30 s; breaks after 25 s, 10 bullets or one knife hit', 'Wand vor dir; 2 Ladungen, je 30 s; bricht nach 25 s, 10 Kugeln oder einem Messerhieb') },
+    { id: 'jet', name: T('飞行', 'Jetpack', 'Jetpack'), desc: T('背包喷气飞 5 秒：空格往上、C 往下、不按就悬停，WASD 平飞；会撞墙，时间到就落下来。冷却 20 秒', 'Fly for 5 s: Space up, C down, hover otherwise, WASD to move; walls still block you, you drop when it ends. 20 s cooldown', 'Fliege 5 s: Leertaste hoch, C runter, sonst schweben, WASD bewegen; Wände blockieren, danach fällst du. 20 s Abklingzeit') },
   ],
   item: [
     { id: 'molotov', name: T('燃烧弹', 'Molotov', 'Molotow'), desc: T('落地烧 25 秒；火里每秒 15 血，走出来后还会每秒烧 1 血', 'Burns for 25 s; 15 HP/s inside the fire, then 1 HP/s afterburn', 'Brennt 25 s; 15 HP/s im Feuer, danach 1 HP/s Nachbrennen') },
@@ -4811,6 +4814,14 @@ let backShieldFlash = 0, shieldActive = false, shieldUp = false, shieldHits = 0,
 let elbowT = 0, chargeT = 0, chargeCd = 0, chargeHit = new Set(), rushT = 0, rmbHeld = false, rmbDownT = 0;   // rushT：长按右键的持续冲锋
 window.__shieldUp = () => shieldUp;
 let smallCd = 0, coverCharges = 2, coverRecharge = COVER_CD, itemCount = ITEM_MAX, selfFlash = 0;
+const JET_T = 5, JET_CD = 20, JET_V = 5.5, JET_MAXY = 12;   // 飞行：时长、冷却（从起飞算）、升降速度、最高高度
+let jetT = 0, jetSndT = 0;
+function startJet() {
+  if (playerDead || smallCd > 0 || jetT > 0) return;
+  smallCd = JET_CD; jetT = JET_T; proneToggled = false;
+  if (onGround) { vel.y = 3; onGround = false; }
+  sNoise(0.5, "lowpass", 300, 1400, 0.45, 1);
+}
 const anchorPos = new V3();
 const projs = [], smokes = [], fires = [], covers = [], fxs = [];
 const projRay = new THREE.Raycaster();
@@ -4933,7 +4944,7 @@ function anchorSave() {   // 阵亡时有锚点：满血回到锚点
 }
 function skillsOnDeath() {
   if (overloadT > 0) { overloadT = 0; ultCd = ULT_CD; }
-  endShield(false); chargeT = 0; rushT = 0;
+  endShield(false); chargeT = 0; rushT = 0; jetT = 0;
 }
 // 盾挡子弹：正面 ±84° 挡住；观察窗中三枪只碎窗，盾还在
 function skillBlock(dmg, from) {
@@ -5003,6 +5014,7 @@ function smallSkill() {
   if (playerDead) return;
   const id = skPick.small;
   if (id === 'cover') { if (coverCharges > 0) placeCover(); return; }
+  if (id === 'jet') { startJet(); return; }
   if (smallCd > 0) return;
   smallCd = SMALL_CD; throwProj(id, 14);
 }
@@ -5067,6 +5079,7 @@ function throwAimStart(key) {
   if (playerDead || throwAim) return;
   if (key === 'KeyV') {
     const id = skPick.small;
+    if (id === 'jet') { startJet(); return; }   // 飞行：按一下就起飞
     if (id === 'cover') {   // 掩体：第一次按出现预览，第二次按立起来；右键取消
       if (coverGhost.visible) { coverGhost.visible = false; if (coverCharges > 0) placeCover(); }
       else if (coverCharges > 0) { coverGhost.visible = true; updateCoverGhost(); }
@@ -5392,7 +5405,7 @@ function updateSkills(dt) {
   else u = `${skName('ult')} ${ultCd > 0 ? fmtT(ultCd) : ready}`;
   skUEl.innerHTML = `<span class="k">X</span>${u}`;
   skUEl.className = 'sk' + (ultCd <= 0 ? ' ready' : '') + (overloadT > 0 || anchorT > 0 || shieldActive ? ' on' : '');
-  const sv = skPick.small === 'cover' ? `×${coverCharges}${coverCharges < 2 ? ' · ' + fmtT(coverRecharge) : ''}` : (smallCd > 0 ? fmtT(smallCd) : ready);
+  const sv = jetT > 0 ? T('飞行中 ', 'flying ', 'fliegt ') + jetT.toFixed(1) + 's' : skPick.small === 'cover' ? `×${coverCharges}${coverCharges < 2 ? ' · ' + fmtT(coverRecharge) : ''}` : (smallCd > 0 ? fmtT(smallCd) : ready);
   skSEl.innerHTML = `<span class="k">V</span>${skName('small')} ${sv}`;
   skSEl.className = 'sk' + ((skPick.small === 'cover' ? coverCharges > 0 : smallCd <= 0) ? ' ready' : '');
   skIEl.innerHTML = `<span class="k">G</span>${skName('item')} ×${itemCount}`;
@@ -5431,7 +5444,7 @@ function clearSkillWorld() {
   for (const fi of fires) scene.remove(fi.g); fires.length = 0;
   for (const c of covers) removeCover(c); covers.length = 0;
   if (LAB) labRoundReset();
-  overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0; rushT = 0;
+  overloadT = 0; anchorT = 0; shieldActive = shieldUp = false; chargeT = 0; rushT = 0; jetT = 0;
 }
 function startRound() {
   if (matchOver) { matchOver = false; ourBomb = theirBomb = 0; roundNo = 0; addFeed(T('新的一局：5 回合，先赢 3 回合的一方获胜', 'New match: best of 5, first to 3 round wins', 'Neues Match: Best of 5, wer zuerst 3 Runden gewinnt')); }
@@ -5526,7 +5539,8 @@ function updateRound(dt) {
 }
 // 阵亡后观战：跟在一个活着的队友身后看，点左键换人
 // 第一人称：镜头放在队友眼睛的位置、跟着他的朝向；只把他的头 / 头盔 / 脖子藏起来，能看到他自己举着的枪和手
-let specHid = [], specOwner = null, specYaw = 0, specPitch = 0, specShots = 0;
+let specHid = [], specOwner = null, specYaw = 0, specPitch = 0, specShots = 0, specTP = false;
+const specRay = new THREE.Raycaster();
 const specEl = document.createElement('div');
 specEl.style.cssText = 'position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:4px 12px;border-radius:6px;background:rgba(0,0,0,.45);color:#fff;font-size:14px;pointer-events:none;display:none;white-space:nowrap';
 document.body.appendChild(specEl);
@@ -5539,12 +5553,12 @@ function spectateCam() {
   if (!mates.length) { specRelease(); return; }
   if (!mates.includes(specBot)) specBot = mates[0];
   const b = specBot, dt = 1 / 60;
-  if (specOwner !== b) {
-    specRelease(); specOwner = b; specYaw = b.yaw; specPitch = b.pitch || 0;
+  if (specOwner !== b || specTP !== thirdPerson) {
+    specRelease(); specOwner = b; specTP = thirdPerson; specYaw = b.yaw; specPitch = b.pitch || 0;
     b.g.updateMatrixWorld(true);
     const eye = botEye(b), wp = new V3();
     // 跟自己玩时一样：队友自己的身体和枪都藏起来，屏幕上显示第一人称的手和 M7
-    b.g.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints) && o.visible) { o.visible = false; specHid.push(o); } });
+    if (!thirdPerson) b.g.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints) && o.visible) { o.visible = false; specHid.push(o); } });   // 第三人称跟随时不藏
     specShots = b.shots || 0;
     if (!hasGun || cur !== 'gun' || gunId !== 'm7') { hasGun = true; gunId = 'm7'; cur = 'gun'; drawT = 0; setGunVisible(); }
   }
@@ -5554,17 +5568,25 @@ function spectateCam() {
   specYaw += angDiff(specYaw, b.yaw) * Math.min(1, dt * 18);
   specPitch += ((b.pitch || 0) - specPitch) * Math.min(1, dt * 18);
   const f = new V3(-Math.sin(specYaw), 0, -Math.cos(specYaw));
-  camera.position.copy(botEye(b)).addScaledVector(f, 0.12);
-  camera.rotation.set(specPitch, specYaw, 0);
+  if (thirdPerson) {   // 第三人称：在队友身后偏上一点，撞墙就拉近
+    const eye = botEye(b), back = new V3(Math.sin(specYaw), 0.28, Math.cos(specYaw)).normalize();
+    specRay.set(eye, back); specRay.far = 3.2; const h = specRay.intersectObjects(shootables, false)[0];
+    camera.position.copy(eye).addScaledVector(back, h ? Math.max(0.4, h.distance - 0.3) : 3.2);
+  } else camera.position.copy(botEye(b)).addScaledVector(f, 0.12);
+  camera.rotation.set(thirdPerson ? specPitch - 0.12 : specPitch, specYaw, 0);
   specEl.style.display = 'block';
   specEl.innerHTML = T('正在观看', 'Spectating', 'Zuschauen') + ` <b>${esc(b.name || '')}</b> · ${Math.max(0, Math.round(b.hp))} HP` +
     (window.__canTakeOver() ? ' · ' + (window.__touch ? T('点「接管」操控他', 'tap TAKE to control', 'TAKE tippen zum Steuern') : T(`按 ${keyName(binds.KeyT || 'KeyT')} 操控他`, `press ${keyName(binds.KeyT || 'KeyT')} to control`, `${keyName(binds.KeyT || 'KeyT')} zum Steuern`)) : '');
 }
 addEventListener('mousedown', e => {
-  if (!playerDead || !locked || e.button !== 0) return;
-  const mates = bots.filter(b => b.alive && b.side === 'ally');
-  if (mates.length) specBot = mates[(mates.indexOf(specBot) + 1) % mates.length];
+  if (!playerDead || !locked || (e.button !== 0 && e.button !== 2)) return;
+  window.__specNext(e.button === 2 ? -1 : 1);
 });
+window.__specOn = () => playerDead && !!specOwner;
+window.__specNext = dir => {
+  const mates = bots.filter(b => b.alive && b.side === 'ally');
+  if (mates.length) specBot = mates[(mates.indexOf(specBot) + dir + mates.length) % mates.length];
+};
 // 观战时接管人机：你直接变成正在看的那个队友（位置、朝向、血量都接着用），人机本身消失
 window.__canTakeOver = () => playerDead && !!specOwner && specOwner.alive && !specOwner.human && !window.NET?.on && !roundOver;
 function takeOverBot() {
@@ -6719,7 +6741,7 @@ function update(dt) {
   edgeT.style.opacity = ey > 0 ? 1 : 0; edgeB.style.opacity = ey < 0 ? 1 : 0;
   // 姿态：Z 切换趴，C 按住蹲；跳跃会从趴/蹲起身
   if (keys.Space && proneToggled) { proneToggled = false; keys.Space = false; }
-  let want = flying ? 'stand' : proneToggled ? 'prone' : (keys.KeyC || slideT > 0 ? 'crouch' : 'stand');
+  let want = flying || jetT > 0 ? 'stand' : proneToggled ? 'prone' : (keys.KeyC || slideT > 0 ? 'crouch' : 'stand');
   // 起身前检查头顶空间
   const order = ['prone', 'crouch', 'stand'];
   while (order.indexOf(want) > order.indexOf(stance) && collideAt(pos.x, pos.y, pos.z, STANCES[want].h)) {
@@ -6741,7 +6763,10 @@ function update(dt) {
   // 疾跑：按住 Shift 往前跑（站着、没开镜、没在开火 / 挥刀、没探头）；静步改成 Alt
   sprinting = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && stance === 'stand' && !flying &&
     !aimHeld && !fireHeld && meleeT <= 0 && Math.abs(lean) < 0.1;
-  if (sprinting) speed *= SPRINT_MUL;
+  // 趴着跑：趴下后按住 Shift 往前爬，比站着疾跑还快
+  proneRun = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && stance === 'prone' && !flying && !playerDead && !aimHeld && !fireHeld;
+  if (proneRun) speed = RUN * SPRINT_MUL * PRONE_RUN_MUL;
+  else if (sprinting) speed *= SPRINT_MUL;
   else if (keys.AltLeft || keys.AltRight) speed *= WALK_MUL;
   if (Math.abs(lean) > 0.1) speed *= 0.6;
   speed *= 1 - 0.35 * adsT;                 // 开镜走得慢
@@ -6773,7 +6798,7 @@ function update(dt) {
     if (!onGround && vel.y <= 0 && slideT > 0) slideT = Math.max(slideT - dt * 2, 0);   // 滑出台阶会更快结束
     if (slideT === 0) slideCD = 0.5;
   } else {
-    const accel = onGround ? 12 : 2;
+    const accel = onGround ? 12 : jetT > 0 ? 7 : 2;   // 飞行时空中也能灵活转向
     const k = 1 - Math.exp(-accel * dt);
     vel.x += (wish.x * speed - vel.x) * k;
     vel.z += (wish.z * speed - vel.z) * k;
@@ -6785,7 +6810,14 @@ function update(dt) {
 
   // 垂直
   const wasGround = onGround;
-  vel.y -= GRAVITY * dt;
+  if (jetT > 0) {   // 飞行：不受重力，空格往上、C 往下、不按就悬停
+    jetT = Math.max(0, jetT - dt);
+    const up = playerDead ? 0 : (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0);
+    vel.y += (up * JET_V - vel.y) * (1 - Math.exp(-8 * dt));
+    if (pos.y >= JET_MAXY && vel.y > 0) vel.y = 0;
+    jetSndT -= dt; if (jetSndT <= 0) { jetSndT = 0.12; sNoise(0.16, "lowpass", 500 + up * 250, 700 + up * 250, 0.16, 0.8); }
+    if (jetT === 0) sNoise(0.3, "lowpass", 900, 200, 0.3, 1);
+  } else vel.y -= GRAVITY * dt;
   const ny = pos.y + vel.y * dt;
   if (vel.y <= 0) {
     const top = maxTopAt(pos.x, ny, pos.z, st.h);
@@ -6853,7 +6885,7 @@ function update(dt) {
 
   // HUD
   const leanTxt = lean < -0.3 ? T(' · 左探', ' · Lean L') : lean > 0.3 ? T(' · 右探', ' · Lean R') : '';
-  stanceEl.textContent = flying ? T('飞行中', 'Flying') : slideT > 0 ? T('滑铲', 'Sliding') : sprinting ? T('疾跑', 'Sprinting') : st.label + leanTxt;
+  stanceEl.textContent = flying || jetT > 0 ? T('飞行中', 'Flying') : proneRun ? T('趴着跑', 'Prone sprint') : slideT > 0 ? T('滑铲', 'Sliding') : sprinting ? T('疾跑', 'Sprinting') : st.label + leanTxt;
   info.innerHTML = `${T('位置', 'Pos')} ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}<br>${T('速度', 'Speed')} ${hs.toFixed(1)} m/s`;
 }
 
@@ -6868,7 +6900,7 @@ window.__dbg = {
   respawn: t => respawn(t), openAt, cellOcc,
   render: () => renderFrame(), cam: camera, netMsg: m => netHandle(m, null), ult: () => { skPick.ult = "shield"; }, shieldOn: v => { shieldUp = v; }, slide: () => trySlide(), get slideT() { return slideT; }, get sprinting() { return sprinting; }, bots, get hp() { return playerHP; }, get dead() { return playerDead; }, get kills() { return kills; }, damageBot, THREE, shootables, hitTargets, hurt: (from, dmg = 10) => damagePlayer(dmg, from), get killSound() { return { single: !!killBuf, streak: killStreakBufs.map((b, i) => b ? i : 0).filter(Boolean), awp: !!awpBuf, m7: !!m7Buf }; }, fire: () => fire(), aim: v => { aimHeld = v; }, toggleView: () => toggleView(), get ammo() { return ammo; }, drop: () => dropGun(), pickUp: () => pickUp(), inspect: () => inspect(), get hasGun() { return hasGun; }, pickups, vmRoot, switchTo: w => switchTo(w), melee: h => melee(h), get cur() { return cur; }, applyKnifeSkin, vmKnife, applyGunSkin,
   step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); },   // 手动推进 n 帧
-  revive: () => revivePlayer(), get stance() { return stance; }, hitCover: (c, n) => hitCover(c, n), newRound: () => startRound(),
+  revive: () => revivePlayer(), get stance() { return stance; }, hitCover: (c, n) => hitCover(c, n), newRound: () => startRound(), jet: () => startJet(), get jetT() { return jetT; }, prone: on => { proneToggled = on; },
 };
 
 // ---- 预热：开局把所有材质的着色器一次编译好 ----
@@ -7004,7 +7036,11 @@ loop();
   pause.style.bottom = ''; pause.style.top = '16px';
   const takeBtn = btn(L('接管', 'TAKE'), 92, 16, ...key('KeyT'), 50);   // 观战时接管人机
   takeBtn.style.bottom = ''; takeBtn.style.top = '16px'; takeBtn.style.display = 'none';
-  setInterval(() => { if (!editing) takeBtn.style.display = window.__canTakeOver?.() ? '' : 'none'; }, 250);
+  const specBtn = btn(L('换人', 'NEXT'), 164, 16, () => window.__specNext?.(1), () => {}, 50);   // 观战时换下一个队友
+  specBtn.style.bottom = ''; specBtn.style.top = '16px'; specBtn.style.display = 'none';
+  const viewBtn = btn(L('视角', 'VIEW'), 236, 16, () => window.__toggleView?.(), () => {}, 50);   // 观战时切第一 / 第三人称
+  viewBtn.style.bottom = ''; viewBtn.style.top = '16px'; viewBtn.style.display = 'none';
+  setInterval(() => { if (editing) return; takeBtn.style.display = window.__canTakeOver?.() ? '' : 'none'; specBtn.style.display = viewBtn.style.display = window.__specOn?.() ? '' : 'none'; }, 250);
   tc.querySelectorAll('.b').forEach(b => { if (b.textContent.length > 4) b.style.fontSize = '11px'; });
   // ---- 按钮位置和大小：设置里拖动 / 加减，存在本机 ----
   const allB = [...tc.querySelectorAll('.b')], joyEl = tc.querySelector('#joy');
@@ -7046,7 +7082,7 @@ loop();
   const pick = el => { sel?.classList.remove('sel'); sel = el; el?.classList.add('sel'); };
   bar.addEventListener('click', e => {
     const a = e.target.dataset?.a; if (!a) return; e.stopPropagation();
-    if (a === 'done') { editing = false; pick(null); tc.classList.remove('edit'); bar.style.display = 'none'; takeBtn.style.display = 'none'; }
+    if (a === 'done') { editing = false; pick(null); tc.classList.remove('edit'); bar.style.display = 'none'; takeBtn.style.display = specBtn.style.display = viewBtn.style.display = 'none'; }
     else if (a === 'reset') { lay = {}; saveLay(); applyLay(); }
     else if (sel && sel !== joyEl) {
       const c0 = sel.clientWidth, step = Math.max(8, Math.round(c0 * 0.12)), s = Math.max(30, Math.min(Math.min(innerWidth, innerHeight) - 4, c0 + (a === '+' ? step : -step)));   // 没有固定上限，最大到整个屏幕高度
@@ -7107,7 +7143,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208165629';
+window.__BUILD = '20261208170104';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
