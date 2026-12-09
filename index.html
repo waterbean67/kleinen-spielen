@@ -168,6 +168,9 @@
   #netBox button:hover{border-color:#6a7d94}
   #netStatus{font-size:12px;color:#9fb3c8;min-height:16px;margin:4px 0}
   #netStatus b{color:#ffd27a;font-size:16px;letter-spacing:2px}
+  #netDiag{font-size:13px;color:#2b3c4e;text-align:left;line-height:1.6;margin:2px 0 6px}
+  #netDiag .y{color:#169a3c;font-weight:bold}#netDiag .n{color:#d2302a;font-weight:bold}#netDiag .w{color:#6b7c8f}
+  #netBox #netTest{font-size:13px;padding:5px 12px}
   .netTeams{display:flex;gap:10px;margin:6px 0}
   .netCol{flex:1;background:#141a22;border:1px solid #2d3846;border-radius:8px;padding:6px}
   .netCol .h{font-weight:700;margin-bottom:4px}
@@ -333,6 +336,8 @@
           <div class="lbl" data-en="Online · play with friends" data-de="Online · mit Freunden spielen">联机 · 和朋友一起玩</div>
           <div class="netRow"><input id="netName" maxlength="12"><button id="netHost" data-en="Create room" data-de="Raum erstellen">开房间</button><input id="netCode" maxlength="5" style="width:70px;text-transform:uppercase"><button id="netJoin" data-en="Join" data-de="Beitreten">加入</button></div>
           <div id="netStatus"></div>
+          <div class="netRow"><button id="netTest" data-en="Connection check" data-de="Verbindungstest">联机检测</button></div>
+          <div id="netDiag"></div>
           <div id="netRoom" style="display:none">
             <div class="netTeams">
               <div class="netCol t"><div class="h" data-en="Attackers" data-de="Angreifer">进攻方</div><div id="netListT"></div><button data-side="T" data-en="Join this side" data-de="Diese Seite">加入这边</button></div>
@@ -6427,6 +6432,41 @@ function netLeave(why) {
   if (window.__started) saveState(); else try { sessionStorage.removeItem('fpsSave'); } catch {}   // 存档里不再记着房间，刷新也不会连回去
 }
 $('netLeave').addEventListener('click', () => netLeave());
+// ---- 联机检测：一项项测能不能连上，结果显示在大厅里 ----
+async function netDiag() {
+  const el = $('netDiag'), rows = {};
+  const order = ['ver', 'lib', 'srv', 'r0', 'r1', 'p2p'];
+  const put = (k, html) => { rows[k] = html; el.innerHTML = order.filter(x => rows[x]).map(x => `<div>${rows[x]}</div>`).join(''); };
+  const yes = s => `<span class="y">✓</span> ${s}`, no = s => `<span class="n">✗</span> ${s}`, wait = s => `<span class="w">… ${s}</span>`;
+  const where = location.protocol === 'file:' ? T('本地文件', 'local file', 'lokale Datei') : location.host;
+  put('ver', T('版本 ', 'Version ', 'Version ') + esc(window.__BUILD || T('本地版', 'local', 'lokal')) + ' · ' + esc(where));
+  const t0 = () => performance.now();
+  const lib = (async () => { put('lib', wait(T('联机组件', 'Online module', 'Online-Modul'))); try { await loadPeerJS(); put('lib', yes(T('联机组件', 'Online module', 'Online-Modul'))); } catch { put('lib', no(T('联机组件下载不了', 'Online module failed to load', 'Online-Modul lädt nicht'))); } })();
+  const srv = (async () => {
+    const nm = T('联机服务器（直连用）', 'Online server (direct)', 'Online-Server (direkt)'); put('srv', wait(nm));
+    const s = t0();
+    try { await withTimeout(fetch('https://0.peerjs.com/peerjs/id?ts=' + Date.now(), { cache: 'no-store', mode: 'no-cors' }), 8000); put('srv', yes(nm + ` ${Math.round(t0() - s)} ms`)); }
+    catch { put('srv', no(nm + T(' 连不上', ' unreachable', ' nicht erreichbar'))); }
+  })();
+  const rel = RELAY_URLS.map((u, i) => new Promise(res => {
+    const nm = T('备用线路 ', 'Backup route ', 'Ersatzweg ') + (i + 1) + ` (${u.split('/')[2].split(':')[0]})`; put('r' + i, wait(nm));
+    const s = t0(); let done = false;
+    const L = mqttLink(u, () => {}, () => { if (done) return; done = true; put('r' + i, yes(nm + ` ${Math.round(t0() - s)} ms`)); L.close(); res(); });
+    setTimeout(() => { if (done) return; done = true; put('r' + i, no(nm + T(' 连不上', ' unreachable', ' nicht erreichbar'))); L.close(); res(); }, 8000);
+  }));
+  const p2p = new Promise(res => {
+    const nm = T('设备直连能力', 'Direct-connect ability', 'Direktverbindung'); put('p2p', wait(nm));
+    if (!window.RTCPeerConnection) { put('p2p', no(nm + T('：这个浏览器不支持', ': not supported here', ': nicht unterstützt'))); res(); return; }
+    let pc; try { pc = new RTCPeerConnection(PEER_OPTS.config); } catch { put('p2p', no(nm + T('：被网页禁止', ': blocked on this page', ': auf dieser Seite blockiert'))); res(); return; }
+    let srflx = false, host = false;
+    pc.onicecandidate = e => { const c = e.candidate && e.candidate.candidate || ''; if (/ typ srflx/.test(c)) srflx = true; if (/ typ host/.test(c)) host = true; };
+    pc.createDataChannel('x'); pc.createOffer().then(o => pc.setLocalDescription(o)).catch(() => {});
+    setTimeout(() => { try { pc.close(); } catch {} put('p2p', srflx ? yes(nm + T('：能找到外网地址', ': public address found', ': öffentliche Adresse gefunden')) : no(nm + (host ? T('：找不到外网地址，只能同一个 WiFi 直连', ': no public address, same WiFi only', ': keine öffentliche Adresse, nur gleiches WLAN') : T('：完全不行', ': not working', ': geht nicht')))); res(); }, 5000);
+  });
+  await Promise.all([lib, srv, ...rel, p2p]);
+}
+$('netTest').addEventListener('click', e => { e.stopPropagation(); netDiag(); });
+window.__netDiag = netDiag;
 // 联机皮肤：自己的皮肤跟着「选队」一起发给房主，房主把所有人的皮肤发给大家
 function mySkin() { try { const d = localStorage.getItem('mcSkin'); return skinOk(d) ? d : null; } catch { return null; } }
 function netSkinsApply() { for (const b of bots) botSkin(b, b.human && NET.skins[b.human] || null); }
@@ -7411,7 +7451,7 @@ loop();
 </script>
 <script>
 // 网站版：后台更新 + 新版本提醒
-window.__BUILD = '20261208182549';
+window.__BUILD = '20261209182607';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (function () {
   let shown = false;
